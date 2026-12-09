@@ -1,13 +1,32 @@
+import java.util.Properties
+
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.compose)
     alias(libs.plugins.ksp)
 }
 
+// 签名配置：keystore.properties 保存密钥路径与密码（不入库，见 .gitignore）
+val keystorePropsFile = rootProject.file("keystore.properties")
+val keystoreProps = Properties().apply {
+    if (keystorePropsFile.exists()) load(keystorePropsFile.inputStream())
+}
+
 android {
     namespace = "com.example.teleprompter_xw"
     compileSdk {
         version = release(37)
+    }
+
+    signingConfigs {
+        create("release") {
+            if (keystorePropsFile.exists()) {
+                storeFile = rootProject.file(keystoreProps["storeFile"] as String)
+                storePassword = keystoreProps["storePassword"] as String
+                keyAlias = keystoreProps["keyAlias"] as String
+                keyPassword = keystoreProps["keyPassword"] as String
+            }
+        }
     }
 
     defaultConfig {
@@ -22,8 +41,10 @@ android {
 
     buildTypes {
         release {
-            // 开源本地分发：暂用 debug 签名，保证 release APK 可直接安装
-            signingConfig = signingConfigs.getByName("debug")
+            // 正式发布签名（密钥由 keystore.properties 提供；缺失时回退 debug 签名以保证可构建）
+            signingConfig = signingConfigs.getByName(
+                if (keystorePropsFile.exists()) "release" else "debug"
+            )
             // AGP 9 实验性 R8 packageScope 混淆与 Compose 不兼容（IllegalAccessError），关闭
             optimization {
                 enable = false

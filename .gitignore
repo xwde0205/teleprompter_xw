@@ -10,3 +10,8 @@ build/
 .cxx
 .kotlin/
 *.apk.idsig
+
+# 签名密钥与密码，严禁入库
+keystore.properties
+*.keystore
+*.jks
