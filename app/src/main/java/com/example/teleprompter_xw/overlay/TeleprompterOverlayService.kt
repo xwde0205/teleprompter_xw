@@ -906,6 +906,11 @@ class TeleprompterOverlayService : Service() {
 
     // ---------- 生命周期 ----------
 
+    override fun attachBaseContext(base: android.content.Context) {
+        // 悬浮窗文案与应用内语言设置保持一致（低版本系统需手动包装）
+        super.attachBaseContext(com.example.teleprompter_xw.AppLanguage.wrap(base))
+    }
+
     override fun onDestroy() {
         serviceScope.cancel()
         val dm = getSystemService(DISPLAY_SERVICE) as DisplayManager

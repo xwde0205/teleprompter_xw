@@ -40,6 +40,11 @@ class MainActivity : ComponentActivity() {
 
     private val viewModel: ScriptViewModel by viewModels()
 
+    override fun attachBaseContext(newBase: Context) {
+        // 应用内语言设置（跟随系统/中文/English）
+        super.attachBaseContext(com.example.teleprompter_xw.AppLanguage.wrap(newBase))
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()

@@ -39,6 +39,12 @@
     <string name="version_format">版本 %1$s</string>
     <string name="about_tagline">为口播录制打造的悬浮提词工作台</string>
 
+    <!-- 语言设置 -->
+    <string name="label_language">语言</string>
+    <string name="language_follow_system">跟随系统</string>
+    <string name="language_chinese">中文</string>
+    <string name="language_english">English</string>
+
     <!-- 通用 -->
     <string name="untitled">无标题</string>
     <string name="overlay_permission_needed">需要先授予「显示在其他应用上层」权限</string>

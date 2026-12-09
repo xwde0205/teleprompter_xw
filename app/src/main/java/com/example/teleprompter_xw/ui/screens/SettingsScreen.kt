@@ -2,6 +2,7 @@ package com.example.teleprompter_xw.ui.screens
 
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -21,6 +22,7 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Text
@@ -35,15 +37,18 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import com.example.teleprompter_xw.AppLanguage
 import com.example.teleprompter_xw.R
 import com.example.teleprompter_xw.data.OverlayConfig
 import com.example.teleprompter_xw.data.OverlayConfigRepository
 import com.example.teleprompter_xw.ui.theme.BrandYellow
 import kotlinx.coroutines.launch
+import android.app.Activity
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -74,6 +79,7 @@ fun SettingsScreen(
             )
         }
     ) { innerPadding ->
+        val context = LocalContext.current
         val c = config ?: return@Scaffold
         Column(
             modifier = Modifier
@@ -131,7 +137,45 @@ fun SettingsScreen(
                 modifier = Modifier.padding(bottom = 24.dp)
             )
             HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.3f))
+            LanguageSection(
+                current = AppLanguage.resolve(context),
+                onSelect = { sel -> (context as? Activity)?.let { AppLanguage.set(it, sel) } }
+            )
             AboutSection()
+        }
+    }
+}
+
+/** 语言设置区：跟随系统 / 中文 / English，单选，改动立即生效并重建界面 */
+@Composable
+private fun LanguageSection(
+    current: String,
+    onSelect: (String) -> Unit
+) {
+    val options = listOf(
+        "system" to stringResource(R.string.language_follow_system),
+        "zh" to stringResource(R.string.language_chinese),
+        "en" to stringResource(R.string.language_english)
+    )
+    Column(modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp)) {
+        Text(
+            stringResource(R.string.label_language),
+            style = MaterialTheme.typography.titleSmall
+        )
+        options.forEach { (value, label) ->
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clickable { onSelect(value) }
+                    .padding(vertical = 6.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                RadioButton(
+                    selected = current == value,
+                    onClick = { onSelect(value) }
+                )
+                Text(label, style = MaterialTheme.typography.bodyMedium)
+            }
         }
     }
 }
