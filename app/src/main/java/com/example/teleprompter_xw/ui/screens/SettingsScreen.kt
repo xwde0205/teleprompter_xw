@@ -126,9 +126,10 @@ fun SettingsScreen(
             )
             SliderItem(
                 label = stringResource(R.string.label_speed),
-                valueText = stringResource(R.string.speed_value, c.defaultSpeed),
+                valueText = "${c.defaultSpeed.toInt()}",
                 value = c.defaultSpeed,
-                valueRange = 0f..2f,
+                valueRange = 0f..20f,
+                steps = 19,
                 onChange = { c.copy(defaultSpeed = it) },
                 onFinish = ::save
             )

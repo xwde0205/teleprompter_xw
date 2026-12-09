@@ -33,7 +33,6 @@
     <string name="label_marker_pos">Reading marker</string>
     <string name="label_speed">Default speed</string>
     <string name="times_value">%1$.1f×</string>
-    <string name="speed_value">%1$.2f×</string>
     <string name="marker_value">%1$d%% from top</string>
     <string name="settings_tip">Tip: changes apply instantly. If the overlay is open, it refreshes in real time.</string>
     <string name="version_format">Version %1$s</string>

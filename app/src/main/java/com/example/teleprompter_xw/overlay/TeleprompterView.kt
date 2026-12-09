@@ -20,17 +20,17 @@ class TeleprompterView(context: Context) : View(context) {
     companion object {
         /** 黄色标记线（与薛哥字幕重点色一致） */
         private const val MARKER_COLOR = 0xFFFFD400.toInt()
-        /** 速度档位范围 */
-        private const val SPEED_MIN = 0.25f
-        private const val SPEED_MAX = 4f
-        private const val SPEED_STEP = 0.25f
+        /** 速度档位上限（0–20，默认 10） */
+        private const val SPEED_LEVEL_MAX = 20f
+        /** 速度基准系数：10 档 ≈ 每秒 0.7 行，适合口播跟读 */
+        private const val BASE_SPEED_FACTOR = 0.7f
     }
 
     /** 滚动到底结束时回调（用于呼出工具栏） */
     var onFinished: (() -> Unit)? = null
 
-    /** 滚动速度倍率，1.0 = 基准速度（每秒约 1 行，适合口播跟读） */
-    var speedMultiplier = 1f
+    /** 滚动速度档位（0–20，默认 10；10 档 ≈ 每秒 0.7 行） */
+    var speedLevel = 10f
         private set
 
     var isRunning = false
@@ -63,7 +63,7 @@ class TeleprompterView(context: Context) : View(context) {
         TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_SP, value, resources.displayMetrics)
 
     private val baseSpeedPxPerSec: Float
-        get() = textPaint.textSize * 1.0f * speedMultiplier
+        get() = textPaint.textSize * BASE_SPEED_FACTOR * (speedLevel / 10f)
 
     private val markerY: Float
         get() = height * markerFraction
@@ -121,12 +121,9 @@ class TeleprompterView(context: Context) : View(context) {
         invalidate()
     }
 
-    fun speedUp() { speedMultiplier = (speedMultiplier + SPEED_STEP).coerceAtMost(SPEED_MAX) }
-    fun speedDown() { speedMultiplier = (speedMultiplier - SPEED_STEP).coerceAtLeast(SPEED_MIN) }
-
-    /** 直接设置速度倍率（用于应用配置里的默认速度） */
-    fun setSpeed(multiplier: Float) {
-        speedMultiplier = multiplier.coerceIn(SPEED_MIN, SPEED_MAX)
+    /** 直接设置速度档位（0–20，来自配置里的默认速度） */
+    fun setSpeed(level: Float) {
+        speedLevel = level.coerceIn(0f, SPEED_LEVEL_MAX)
     }
 
     /** 内容区手动拖拽：手指上滑 = 文字前进，下滑 = 回退 */

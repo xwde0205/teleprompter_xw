@@ -763,9 +763,9 @@ class TeleprompterOverlayService : Service() {
             row(getString(R.string.label_marker_pos), (c.markerFraction * 100 - 5).toInt(), 55,
                 { p -> "${5 + p}%" },
                 { p -> c.copy(markerFraction = (5 + p) / 100f) }),
-            row(getString(R.string.label_speed), (c.defaultSpeed / 0.05f).toInt().coerceIn(0, 40), 40,
-                { p -> "${String.format("%.2f", p * 0.05f)}×" },
-                { p -> c.copy(defaultSpeed = p * 0.05f) })
+            row(getString(R.string.label_speed), c.defaultSpeed.toInt().coerceIn(0, 20), 20,
+                { p -> "$p" },
+                { p -> c.copy(defaultSpeed = p.toFloat()) })
         )
 
         // 标题栏：标题 + 关闭按钮（独立悬浮窗自带关闭入口）

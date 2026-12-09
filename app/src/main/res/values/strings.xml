@@ -33,7 +33,6 @@
     <string name="label_marker_pos">读行标记位置</string>
     <string name="label_speed">默认滚动速度</string>
     <string name="times_value">%1$.1f 倍</string>
-    <string name="speed_value">%1$.2f 倍</string>
     <string name="marker_value">距顶部 %1$d%%</string>
     <string name="settings_tip">提示：以上设置保存后立即生效；如果提词窗已打开，界面会实时刷新。</string>
     <string name="version_format">版本 %1$s</string>
