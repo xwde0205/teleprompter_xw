@@ -26,7 +26,9 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import com.example.teleprompter_xw.R
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -48,18 +50,19 @@ fun ScriptEditorScreen(
         }
     }
 
+    val context = androidx.compose.ui.platform.LocalContext.current
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text(if (scriptId == null) "新建稿件" else "编辑稿件") },
+                title = { Text(stringResource(if (scriptId == null) R.string.editor_new else R.string.editor_edit)) },
                 navigationIcon = {
                     IconButton(onClick = onBack) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "返回")
+                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.back))
                     }
                 },
                 actions = {
                     IconButton(onClick = { viewModel.save(scriptId, title, content, onSaved) }) {
-                        Icon(Icons.Default.Check, contentDescription = "保存")
+                        Icon(Icons.Default.Check, contentDescription = stringResource(R.string.save))
                     }
                 }
             )
@@ -74,14 +77,14 @@ fun ScriptEditorScreen(
             OutlinedTextField(
                 value = title,
                 onValueChange = { title = it },
-                placeholder = { Text("标题") },
+                placeholder = { Text(stringResource(R.string.hint_title)) },
                 singleLine = true,
                 modifier = Modifier.fillMaxWidth()
             )
             OutlinedTextField(
                 value = content,
                 onValueChange = { content = it },
-                placeholder = { Text("把口播稿粘贴到这里…") },
+                placeholder = { Text(stringResource(R.string.hint_content)) },
                 modifier = Modifier
                     .fillMaxWidth()
                     .weight(1f)
@@ -93,7 +96,11 @@ fun ScriptEditorScreen(
                     .padding(vertical = 12.dp)
             ) {
                 Text(
-                    text = "${content.count { !it.isWhitespace() }} 字 · 口播约 ${estimateSpeechDuration(content)}（按 280 字/分钟）",
+                    text = stringResource(
+                        R.string.editor_meta,
+                        content.count { !it.isWhitespace() },
+                        estimateSpeechDuration(content, context)
+                    ),
                     style = MaterialTheme.typography.labelMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )

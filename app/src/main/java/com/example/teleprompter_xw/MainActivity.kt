@@ -106,7 +106,7 @@ private fun TeleprompterApp(viewModel: ScriptViewModel, initialScreen: Screen) {
 /** 检查悬浮窗权限后启动提词服务 */
 private fun startTeleprompter(context: Context, script: com.example.teleprompter_xw.data.ScriptEntity) {
     if (!Settings.canDrawOverlays(context)) {
-        Toast.makeText(context, "需要先授予「显示在其他应用上层」权限", Toast.LENGTH_LONG).show()
+        Toast.makeText(context, context.getString(R.string.overlay_permission_needed), Toast.LENGTH_LONG).show()
         context.startActivity(
             Intent(
                 Settings.ACTION_MANAGE_OVERLAY_PERMISSION,

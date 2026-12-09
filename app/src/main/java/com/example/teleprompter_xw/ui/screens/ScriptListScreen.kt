@@ -39,10 +39,13 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.example.teleprompter_xw.R
 import com.example.teleprompter_xw.data.ScriptEntity
 import com.example.teleprompter_xw.ui.ScriptViewModel
 import com.example.teleprompter_xw.ui.theme.BrandYellow
@@ -53,13 +56,14 @@ import java.util.Locale
 /** 口播语速：约 280 字/分钟，用于估算时长 */
 private const val CHARS_PER_MINUTE = 280
 
-fun estimateSpeechDuration(text: String): String {
+fun estimateSpeechDuration(text: String, context: android.content.Context): String {
     val chars = text.count { !it.isWhitespace() }
-    if (chars == 0) return "0 秒"
+    if (chars == 0) return context.getString(R.string.duration_sec_only, 0)
     val totalSeconds = (chars * 60.0 / CHARS_PER_MINUTE).toInt()
     val minutes = totalSeconds / 60
     val seconds = totalSeconds % 60
-    return if (minutes > 0) "$minutes 分 $seconds 秒" else "$seconds 秒"
+    return if (minutes > 0) context.getString(R.string.duration_min_sec, minutes, seconds)
+    else context.getString(R.string.duration_sec_only, seconds)
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -81,13 +85,13 @@ fun ScriptListScreen(
                 title = {
                     Column {
                         Text(
-                            "提词器",
+                            stringResource(R.string.home_title),
                             fontSize = 22.sp,
                             fontWeight = FontWeight.Bold,
                             color = MaterialTheme.colorScheme.onBackground
                         )
                         Text(
-                            "选一条稿子，开拍",
+                            stringResource(R.string.home_subtitle),
                             fontSize = 12.sp,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -97,7 +101,7 @@ fun ScriptListScreen(
                     IconButton(onClick = onOpenSettings) {
                         Icon(
                             Icons.Default.Settings,
-                            contentDescription = "设置",
+                            contentDescription = stringResource(R.string.settings),
                             tint = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     }
@@ -119,7 +123,7 @@ fun ScriptListScreen(
                 },
                 text = {
                     Text(
-                        "新建稿件",
+                        stringResource(R.string.new_script),
                         color = Color(0xFF141414),
                         fontWeight = FontWeight.SemiBold
                     )
@@ -141,13 +145,13 @@ fun ScriptListScreen(
                 // 空状态：只留文案，居中提示
                 Spacer(Modifier.height(16.dp))
                 Text(
-                    "还没有稿件",
+                    stringResource(R.string.empty_title),
                     style = MaterialTheme.typography.titleMedium,
                     color = MaterialTheme.colorScheme.onBackground
                 )
                 Spacer(Modifier.height(6.dp))
                 Text(
-                    "点右下角新建，把口播稿粘贴进来",
+                    stringResource(R.string.empty_hint),
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -199,6 +203,7 @@ private fun ScriptCard(
         elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
     ) {
         Column(modifier = Modifier.padding(16.dp)) {
+            val context = LocalContext.current
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(
                     text = script.title,
@@ -214,7 +219,7 @@ private fun ScriptCard(
                 ) {
                     Icon(
                         Icons.Outlined.Delete,
-                        contentDescription = "删除",
+                        contentDescription = stringResource(R.string.delete),
                         tint = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.size(20.dp)
                     )
@@ -234,7 +239,12 @@ private fun ScriptCard(
             Spacer(Modifier.height(10.dp))
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(
-                    text = "$dateText · ${script.content.count { !it.isWhitespace() }} 字 · 约 ${estimateSpeechDuration(script.content)}",
+                    text = stringResource(
+                        R.string.card_meta,
+                        dateText,
+                        script.content.count { !it.isWhitespace() },
+                        estimateSpeechDuration(script.content, context)
+                    ),
                     style = MaterialTheme.typography.labelMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.weight(1f)
@@ -250,7 +260,7 @@ private fun ScriptCard(
                         horizontal = 14.dp, vertical = 6.dp
                     )
                 ) {
-                    Text("提词 ▸", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold)
+                    Text(stringResource(R.string.teleprompt_action), style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold)
                 }
             }
         }

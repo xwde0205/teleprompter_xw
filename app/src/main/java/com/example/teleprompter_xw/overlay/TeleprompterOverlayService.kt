@@ -438,27 +438,27 @@ class TeleprompterOverlayService : Service() {
                 setColor(0xEE121217.toInt())
                 setStroke((1 * density).toInt().coerceAtLeast(1), 0x2EFFFFFF)
             }
-            addView(button(R.drawable.ic_ov_settings, "设置") { toggleSettingsPanel() })
-            addView(button(R.drawable.ic_ov_list, "切换文稿") { toggleScriptListPanel() })
-            addView(button(R.drawable.ic_ov_hand, "穿透") { setPassthrough(true) })
-            addView(button(R.drawable.ic_ov_rotate, "旋转") {
+            addView(button(R.drawable.ic_ov_settings, getString(R.string.settings)) { toggleSettingsPanel() })
+            addView(button(R.drawable.ic_ov_list, getString(R.string.switch_script)) { toggleScriptListPanel() })
+            addView(button(R.drawable.ic_ov_hand, getString(R.string.passthrough)) { setPassthrough(true) })
+            addView(button(R.drawable.ic_ov_rotate, getString(R.string.rotate)) {
                 // 循环：0° → 90° → 180° → 270° → 跟随系统 → 0°
                 if (followSystem) {
                     followSystem = false
                     applyOverlayRotation(0f)
-                    Toast.makeText(this@TeleprompterOverlayService, "窗口方向：0°", Toast.LENGTH_SHORT).show()
+                    Toast.makeText(this@TeleprompterOverlayService, getString(R.string.rotation_toast, 0), Toast.LENGTH_SHORT).show()
                 } else if (overlayRotation == 270f) {
                     enterFollowSystem()
                 } else {
                     applyOverlayRotation((overlayRotation + 90f) % 360f)
                     Toast.makeText(
                         this@TeleprompterOverlayService,
-                        "窗口方向：${overlayRotation.toInt()}°",
+                        getString(R.string.rotation_toast, overlayRotation.toInt()),
                         Toast.LENGTH_SHORT
                     ).show()
                 }
             })
-            addView(button(R.drawable.ic_ov_close, "关闭") { stopSelf() })
+            addView(button(R.drawable.ic_ov_close, getString(R.string.close)) { stopSelf() })
             addView(buildResizeHandle(density))
         }
     }
@@ -482,7 +482,7 @@ class TeleprompterOverlayService : Service() {
             setPadding((9 * density).toInt(), (9 * density).toInt(),
                 (9 * density).toInt(), (9 * density).toInt())
             background = iconButtonBackground(density)
-            contentDescription = "拖拽改变窗口大小"
+            contentDescription = getString(R.string.resize_handle_desc)
             setOnTouchListener { _, ev ->
                 when (ev.actionMasked) {
                     MotionEvent.ACTION_DOWN -> {
@@ -612,7 +612,7 @@ class TeleprompterOverlayService : Service() {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
             addView(TextView(this@TeleprompterOverlayService).apply {
-                text = "切换文稿"
+                text = getString(R.string.switch_script)
                 setTextColor(Color.WHITE)
                 textSize = 15f
                 typeface = Typeface.DEFAULT_BOLD
@@ -652,7 +652,7 @@ class TeleprompterOverlayService : Service() {
                     maxLines = 1
                 }, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
                 addView(TextView(this@TeleprompterOverlayService).apply {
-                    text = "${script.content.length}字"
+                    text = getString(R.string.chars_suffix, script.content.length)
                     setTextColor(0xFF9E9E9E.toInt())
                     textSize = 11f
                 })
@@ -667,7 +667,7 @@ class TeleprompterOverlayService : Service() {
             ).apply { bottomMargin = (8 * density).toInt() })
             if (scripts.isEmpty()) {
                 addView(TextView(this@TeleprompterOverlayService).apply {
-                    text = "还没有稿件，去 App 里新建吧"
+                    text = getString(R.string.overlay_empty_scripts)
                     setTextColor(0xFF9E9E9E.toInt())
                     textSize = 13f
                     setPadding(0, (16 * density).toInt(), 0, (16 * density).toInt())
@@ -701,7 +701,7 @@ class TeleprompterOverlayService : Service() {
         teleprompterView.setSpeed(latestConfig.defaultSpeed)
         resetToStartState()
         closeScriptListPanel()
-        Toast.makeText(this, "已切换：${script.title}", Toast.LENGTH_SHORT).show()
+        Toast.makeText(this, getString(R.string.switched_toast, script.title), Toast.LENGTH_SHORT).show()
     }
 
     /**
@@ -751,19 +751,19 @@ class TeleprompterOverlayService : Service() {
 
         val c = latestConfig
         val rows = listOf(
-            row("提词字号", (c.fontSizeSp - 14).toInt(), 30,
+            row(getString(R.string.label_font_size), (c.fontSizeSp - 14).toInt(), 30,
                 { p -> "${14 + p} sp" },
                 { p -> c.copy(fontSizeSp = 14 + p.toFloat()) }),
-            row("行距", (c.lineSpacingFactor * 100).toInt(), 100,
+            row(getString(R.string.label_line_spacing), (c.lineSpacingFactor * 100).toInt(), 100,
                 { p -> "+${p}%" },
                 { p -> c.copy(lineSpacingFactor = p / 100f) }),
-            row("背景不透明度", (c.backgroundOpacity * 100).toInt().coerceIn(0, 95), 95,
+            row(getString(R.string.label_bg_opacity), (c.backgroundOpacity * 100).toInt().coerceIn(0, 95), 95,
                 { p -> "${p}%" },
                 { p -> c.copy(backgroundOpacity = p / 100f) }),
-            row("读行标记位置", (c.markerFraction * 100 - 5).toInt(), 55,
+            row(getString(R.string.label_marker_pos), (c.markerFraction * 100 - 5).toInt(), 55,
                 { p -> "${5 + p}%" },
                 { p -> c.copy(markerFraction = (5 + p) / 100f) }),
-            row("默认滚动速度", (c.defaultSpeed / 0.05f).toInt().coerceIn(0, 40), 40,
+            row(getString(R.string.label_speed), (c.defaultSpeed / 0.05f).toInt().coerceIn(0, 40), 40,
                 { p -> "${String.format("%.2f", p * 0.05f)}×" },
                 { p -> c.copy(defaultSpeed = p * 0.05f) })
         )
@@ -773,7 +773,7 @@ class TeleprompterOverlayService : Service() {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
             addView(TextView(this@TeleprompterOverlayService).apply {
-                text = "设置"
+                text = getString(R.string.settings)
                 setTextColor(Color.WHITE)
                 textSize = 15f
                 typeface = Typeface.DEFAULT_BOLD
@@ -860,7 +860,7 @@ class TeleprompterOverlayService : Service() {
         }
         windowManager.updateViewLayout(view, params)
         if (enable) {
-            Toast.makeText(this, "已穿透：现在可以直接操作相机，下拉通知栏点「恢复控制」找回提词窗", Toast.LENGTH_LONG).show()
+            Toast.makeText(this, getString(R.string.passthrough_toast), Toast.LENGTH_LONG).show()
         }
     }
 
@@ -868,7 +868,7 @@ class TeleprompterOverlayService : Service() {
 
     private fun createNotificationChannel() {
         val channel = NotificationChannel(
-            CHANNEL_ID, "悬浮提词", NotificationManager.IMPORTANCE_LOW
+            CHANNEL_ID, getString(R.string.notification_channel_name), NotificationManager.IMPORTANCE_LOW
         ).apply { setShowBadge(false) }
         (getSystemService(NOTIFICATION_SERVICE) as NotificationManager)
             .createNotificationChannel(channel)
@@ -895,11 +895,11 @@ class TeleprompterOverlayService : Service() {
         )
         return NotificationCompat.Builder(this, CHANNEL_ID)
             .setSmallIcon(android.R.drawable.ic_menu_view)
-            .setContentTitle("悬浮提词运行中")
-            .setContentText("拍摄时保持此通知，可恢复或关闭提词窗")
+            .setContentTitle(getString(R.string.notification_title))
+            .setContentText(getString(R.string.notification_text))
             .setContentIntent(contentIntent)
-            .addAction(0, "恢复控制", resumeIntent)
-            .addAction(0, "关闭", stopIntent)
+            .addAction(0, getString(R.string.notification_resume), resumeIntent)
+            .addAction(0, getString(R.string.close), stopIntent)
             .setOngoing(true)
             .build()
     }
@@ -948,7 +948,7 @@ class TeleprompterOverlayService : Service() {
         p.x = ((resources.displayMetrics.widthPixels - p.width) / 2f).toInt()
         p.y = (resources.displayMetrics.heightPixels * 0.16f).toInt()
         windowManager.updateViewLayout(view, p)
-        Toast.makeText(this, "跟随系统：随屏幕方向自动转正", Toast.LENGTH_SHORT).show()
+        Toast.makeText(this, getString(R.string.follow_system_toast), Toast.LENGTH_SHORT).show()
     }
 
     private fun followDisplayRotation() {

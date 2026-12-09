@@ -3,6 +3,7 @@ package com.example.teleprompter_xw.ui
 import android.app.Application
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import com.example.teleprompter_xw.R
 import com.example.teleprompter_xw.data.AppDatabase
 import com.example.teleprompter_xw.data.ScriptEntity
 import kotlinx.coroutines.flow.SharingStarted
@@ -22,7 +23,7 @@ class ScriptViewModel(app: Application) : AndroidViewModel(app) {
     /** 标题留空时，取文稿第一行非空文字（最多 20 字）作为标题 */
     private fun deriveTitle(content: String): String {
         val firstLine = content.lines().firstOrNull { it.isNotBlank() }?.trim() ?: ""
-        return firstLine.take(20).ifBlank { "无标题" }
+        return firstLine.take(20).ifBlank { getApplication<Application>().getString(R.string.untitled) }
     }
 
     fun save(id: Long?, title: String, content: String, onDone: () -> Unit) {

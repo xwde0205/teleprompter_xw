@@ -1,3 +1,62 @@
 <resources>
     <string name="app_name">不羁提词器</string>
+
+    <!-- 主界面 -->
+    <string name="home_title">提词器</string>
+    <string name="home_subtitle">选一条稿子，开拍</string>
+    <string name="settings">设置</string>
+    <string name="new_script">新建稿件</string>
+    <string name="empty_title">还没有稿件</string>
+    <string name="empty_hint">点右下角新建，把口播稿粘贴进来</string>
+    <string name="delete">删除</string>
+    <string name="card_meta">%1$s · %2$d 字 · 约 %3$s</string>
+    <string name="teleprompt_action">提词 ▸</string>
+
+    <!-- 时长估算 -->
+    <string name="duration_sec_only">%1$d 秒</string>
+    <string name="duration_min_sec">%1$d 分 %2$d 秒</string>
+
+    <!-- 编辑器 -->
+    <string name="editor_new">新建稿件</string>
+    <string name="editor_edit">编辑稿件</string>
+    <string name="back">返回</string>
+    <string name="save">保存</string>
+    <string name="hint_title">标题</string>
+    <string name="hint_content">把口播稿粘贴到这里…</string>
+    <string name="editor_meta">%1$d 字 · 口播约 %2$s（按 280 字/分钟）</string>
+
+    <!-- 设置页 -->
+    <string name="settings_title">提词窗设置</string>
+    <string name="label_font_size">提词字号</string>
+    <string name="label_line_spacing">行距</string>
+    <string name="label_bg_opacity">背景不透明度</string>
+    <string name="label_marker_pos">读行标记位置</string>
+    <string name="label_speed">默认滚动速度</string>
+    <string name="times_value">%1$.1f 倍</string>
+    <string name="speed_value">%1$.2f 倍</string>
+    <string name="marker_value">距顶部 %1$d%%</string>
+    <string name="settings_tip">提示：以上设置保存后立即生效；如果提词窗已打开，界面会实时刷新。滚动速度也可以用悬浮窗上的 －/＋ 按钮随时调整。</string>
+    <string name="version_format">版本 %1$s</string>
+    <string name="about_tagline">为口播录制打造的悬浮提词工作台</string>
+
+    <!-- 通用 -->
+    <string name="untitled">无标题</string>
+    <string name="overlay_permission_needed">需要先授予「显示在其他应用上层」权限</string>
+
+    <!-- 悬浮窗 -->
+    <string name="switch_script">切换文稿</string>
+    <string name="passthrough">穿透</string>
+    <string name="rotate">旋转</string>
+    <string name="close">关闭</string>
+    <string name="resize_handle_desc">拖拽改变窗口大小</string>
+    <string name="rotation_toast">窗口方向：%1$d°</string>
+    <string name="follow_system_toast">跟随系统：随屏幕方向自动转正</string>
+    <string name="chars_suffix">%1$d字</string>
+    <string name="overlay_empty_scripts">还没有稿件，去 App 里新建吧</string>
+    <string name="switched_toast">已切换：%1$s</string>
+    <string name="passthrough_toast">已穿透：现在可以直接操作相机，下拉通知栏点「恢复控制」找回提词窗</string>
+    <string name="notification_channel_name">悬浮提词</string>
+    <string name="notification_title">悬浮提词运行中</string>
+    <string name="notification_text">拍摄时保持此通知，可恢复或关闭提词窗</string>
+    <string name="notification_resume">恢复控制</string>
 </resources>

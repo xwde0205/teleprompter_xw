@@ -1,0 +1,62 @@
+<resources>
+    <string name="app_name">Buji Teleprompter</string>
+
+    <!-- Home -->
+    <string name="home_title">Teleprompter</string>
+    <string name="home_subtitle">Pick a script and start rolling</string>
+    <string name="settings">Settings</string>
+    <string name="new_script">New Script</string>
+    <string name="empty_title">No scripts yet</string>
+    <string name="empty_hint">Tap the + button below to paste your script</string>
+    <string name="delete">Delete</string>
+    <string name="card_meta">%1$s · %2$d chars · ≈%3$s</string>
+    <string name="teleprompt_action">Teleprompt ▸</string>
+
+    <!-- Duration estimate -->
+    <string name="duration_sec_only">%1$ds</string>
+    <string name="duration_min_sec">%1$dm %2$ds</string>
+
+    <!-- Editor -->
+    <string name="editor_new">New Script</string>
+    <string name="editor_edit">Edit Script</string>
+    <string name="back">Back</string>
+    <string name="save">Save</string>
+    <string name="hint_title">Title</string>
+    <string name="hint_content">Paste your script here…</string>
+    <string name="editor_meta">%1$d chars · ≈%2$s spoken (280 chars/min)</string>
+
+    <!-- Settings -->
+    <string name="settings_title">Overlay Settings</string>
+    <string name="label_font_size">Font size</string>
+    <string name="label_line_spacing">Line spacing</string>
+    <string name="label_bg_opacity">Background opacity</string>
+    <string name="label_marker_pos">Reading marker</string>
+    <string name="label_speed">Default speed</string>
+    <string name="times_value">%1$.1f×</string>
+    <string name="speed_value">%1$.2f×</string>
+    <string name="marker_value">%1$d%% from top</string>
+    <string name="settings_tip">Tip: changes apply instantly. If the overlay is open, it refreshes in real time. You can also fine-tune speed with the −/+ buttons on the overlay toolbar.</string>
+    <string name="version_format">Version %1$s</string>
+    <string name="about_tagline">A floating teleprompter workbench for voice-over recording</string>
+
+    <!-- Common -->
+    <string name="untitled">Untitled</string>
+    <string name="overlay_permission_needed">Please grant the “Display over other apps” permission first</string>
+
+    <!-- Overlay -->
+    <string name="switch_script">Switch Script</string>
+    <string name="passthrough">Passthrough</string>
+    <string name="rotate">Rotate</string>
+    <string name="close">Close</string>
+    <string name="resize_handle_desc">Drag to resize the window</string>
+    <string name="rotation_toast">Window rotation: %1$d°</string>
+    <string name="follow_system_toast">Follow system: auto-rotates with screen orientation</string>
+    <string name="chars_suffix">%1$d chars</string>
+    <string name="overlay_empty_scripts">No scripts yet — create one in the app</string>
+    <string name="switched_toast">Switched to: %1$s</string>
+    <string name="passthrough_toast">Passthrough on: you can now use the camera directly. Pull down notifications and tap “Resume” to bring the prompter back</string>
+    <string name="notification_channel_name">Floating teleprompter</string>
+    <string name="notification_title">Teleprompter running</string>
+    <string name="notification_text">Keep this notification while filming to resume or close the prompter</string>
+    <string name="notification_resume">Resume</string>
+</resources>

@@ -36,6 +36,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.example.teleprompter_xw.R
@@ -64,10 +65,10 @@ fun SettingsScreen(
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text("提词窗设置") },
+                title = { Text(stringResource(R.string.settings_title)) },
                 navigationIcon = {
                     IconButton(onClick = onBack) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "返回")
+                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.back))
                     }
                 }
             )
@@ -82,7 +83,7 @@ fun SettingsScreen(
                 .verticalScroll(rememberScrollState())
         ) {
             SliderItem(
-                label = "提词字号",
+                label = stringResource(R.string.label_font_size),
                 valueText = "${c.fontSizeSp.toInt()} sp",
                 value = c.fontSizeSp,
                 valueRange = 14f..44f,
@@ -91,15 +92,15 @@ fun SettingsScreen(
                 onFinish = ::save
             )
             SliderItem(
-                label = "行距",
-                valueText = "%.1f 倍".format(1f + c.lineSpacingFactor),
+                label = stringResource(R.string.label_line_spacing),
+                valueText = stringResource(R.string.times_value, 1f + c.lineSpacingFactor),
                 value = c.lineSpacingFactor,
                 valueRange = 0f..1f,
                 onChange = { c.copy(lineSpacingFactor = it) },
                 onFinish = ::save
             )
             SliderItem(
-                label = "背景不透明度",
+                label = stringResource(R.string.label_bg_opacity),
                 valueText = "${(c.backgroundOpacity * 100).toInt()}%",
                 value = c.backgroundOpacity,
                 valueRange = 0f..0.95f,
@@ -107,16 +108,16 @@ fun SettingsScreen(
                 onFinish = ::save
             )
             SliderItem(
-                label = "读行标记位置",
-                valueText = "距顶部 ${(c.markerFraction * 100).toInt()}%",
+                label = stringResource(R.string.label_marker_pos),
+                valueText = stringResource(R.string.marker_value, (c.markerFraction * 100).toInt()),
                 value = c.markerFraction,
                 valueRange = 0.05f..0.6f,
                 onChange = { c.copy(markerFraction = it) },
                 onFinish = ::save
             )
             SliderItem(
-                label = "默认滚动速度",
-                valueText = "%.2f 倍".format(c.defaultSpeed),
+                label = stringResource(R.string.label_speed),
+                valueText = stringResource(R.string.speed_value, c.defaultSpeed),
                 value = c.defaultSpeed,
                 valueRange = 0f..2f,
                 onChange = { c.copy(defaultSpeed = it) },
@@ -124,7 +125,7 @@ fun SettingsScreen(
             )
             Spacer(Modifier.height(16.dp))
             Text(
-                text = "提示：以上设置保存后立即生效；如果提词窗已打开，界面会实时刷新。滚动速度也可以用悬浮窗上的 －/＋ 按钮随时调整。",
+                text = stringResource(R.string.settings_tip),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(bottom = 24.dp)
@@ -167,20 +168,20 @@ private fun AboutSection() {
         }
         Spacer(Modifier.height(12.dp))
         Text(
-            "不羁提词器",
+            stringResource(R.string.app_name),
             style = MaterialTheme.typography.titleMedium,
             fontWeight = FontWeight.Bold,
             color = MaterialTheme.colorScheme.onBackground
         )
         Spacer(Modifier.height(4.dp))
         Text(
-            "版本 $versionName",
+            stringResource(R.string.version_format, versionName),
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
         Spacer(Modifier.height(8.dp))
         Text(
-            "为口播录制打造的悬浮提词工作台",
+            stringResource(R.string.about_tagline),
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             textAlign = androidx.compose.ui.text.style.TextAlign.Center
