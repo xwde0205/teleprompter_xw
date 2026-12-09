@@ -1,8 +1,8 @@
 <resources>
-    <string name="app_name">Buji Teleprompter</string>
+    <string name="app_name">Untethered Teleprompter</string>
 
     <!-- Home -->
-    <string name="home_title">Buji Teleprompter</string>
+    <string name="home_title">Untethered Teleprompter</string>
     <string name="home_subtitle">Pick a script and start rolling</string>
     <string name="settings">Settings</string>
     <string name="new_script">New Script</string>

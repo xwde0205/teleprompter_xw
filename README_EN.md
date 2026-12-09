@@ -1,4 +1,4 @@
-# Buji Teleprompter (teleprompter_xw)
+# Untethered Teleprompter (teleprompter_xw)
 
 English | [中文](README.md)
 
