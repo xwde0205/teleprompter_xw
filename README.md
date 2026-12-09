@@ -4,6 +4,15 @@
 
 为口播录制打造的 Android 悬浮提词器：开着相机拍视频的同时，让文稿悬浮在屏幕上自动滚动，视线不用离开镜头。
 
+## ⚠️ 本 App 自用，未上架应用市场，悬浮窗权限需手动解锁
+
+本应用通过 APK 直接安装（未知来源），Android 13+ 系统默认禁止其开启悬浮窗权限。安装后需手动解锁一次：
+
+1. 打开 设置 → 应用 → **不羁提词器** → 点右上角 **⋮** → 选 **「允许受限设置」**（Allow restricted settings）
+2. 回到 设置 → 应用 → 特殊应用权限 → **显示在其他应用上层** → 允许
+
+也可以用 adb 安装，不会被标记受限：`adb install -r app-release.apk`
+
 ## 下载
 
 前往 [Releases](https://github.com/xwde0205/teleprompter_xw/releases) 下载最新 APK（约 8.8MB，minSdk 26 / Android 8.0+）。

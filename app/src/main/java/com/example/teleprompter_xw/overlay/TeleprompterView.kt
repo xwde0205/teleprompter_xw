@@ -29,7 +29,7 @@ class TeleprompterView(context: Context) : View(context) {
     /** 滚动到底结束时回调（用于呼出工具栏） */
     var onFinished: (() -> Unit)? = null
 
-    /** 滚动速度倍率，1.0 = 基准速度（每秒约 1.5 行） */
+    /** 滚动速度倍率，1.0 = 基准速度（每秒约 1 行，适合口播跟读） */
     var speedMultiplier = 1f
         private set
 
@@ -63,7 +63,7 @@ class TeleprompterView(context: Context) : View(context) {
         TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_SP, value, resources.displayMetrics)
 
     private val baseSpeedPxPerSec: Float
-        get() = textPaint.textSize * 1.5f * speedMultiplier
+        get() = textPaint.textSize * 1.0f * speedMultiplier
 
     private val markerY: Float
         get() = height * markerFraction

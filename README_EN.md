@@ -4,6 +4,15 @@ English | [中文](README.md)
 
 A floating teleprompter for Android, built for voice-over recording: keep your script floating on screen and auto-scrolling while you film with the camera — no need to look away from the lens.
 
+## ⚠️ Personal project, not on any app store — overlay permission needs manual unlocking
+
+This app is installed directly via APK (unknown source). Android 13+ blocks the overlay permission for such apps by default, so you need to unlock it once manually:
+
+1. Open Settings → Apps → **Untethered Teleprompter** → tap the **⋮** menu at the top right → **Allow restricted settings**
+2. Go back to Settings → Apps → Special app access → **Display over other apps** → Allow
+
+Alternatively, install via adb to avoid the restriction entirely: `adb install -r app-release.apk`
+
 ## Download
 
 Grab the latest APK from [Releases](https://github.com/xwde0205/teleprompter_xw/releases) (~8.8MB, minSdk 26 / Android 8.0+).
