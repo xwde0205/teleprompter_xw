@@ -1,0 +1,31 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- 品牌图标：画面上悬浮一个文稿小窗，对应"悬浮提词器" -->
+    <!-- 白色圆形底铺满视口（与系统白底图标同构，避免启动器底座环露出） -->
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M54,0 A54,54 0 1,0 54,108 A54,54 0 1,0 54,0 Z" />
+    <!-- 后景：取景/画面窗（深灰描边） -->
+    <path
+        android:strokeColor="#33363E"
+        android:strokeWidth="4.5"
+        android:pathData="M36,37 h36 a7,7 0 0 1 7,7 v20 a7,7 0 0 1 -7,7 h-36 a7,7 0 0 1 -7,-7 v-20 a7,7 0 0 1 7,-7 Z"/>
+    <!-- 前景：黄色悬浮提词窗（实心，居中叠放） -->
+    <path
+        android:fillColor="#FFD400"
+        android:pathData="M41,44 h26 a5,5 0 0 1 5,5 v11 a5,5 0 0 1 -5,5 h-26 a5,5 0 0 1 -5,-5 v-11 a5,5 0 0 1 5,-5 Z"/>
+    <!-- 浮窗内的文稿线条 -->
+    <path
+        android:strokeColor="#17181D"
+        android:strokeWidth="2.8"
+        android:strokeLineCap="round"
+        android:pathData="M43,51 H64" />
+    <path
+        android:strokeColor="#17181D"
+        android:strokeWidth="2.8"
+        android:strokeLineCap="round"
+        android:pathData="M43,58 H53" />
+</vector>

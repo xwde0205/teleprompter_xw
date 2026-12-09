@@ -1,0 +1,57 @@
+package com.example.teleprompter_xw.ui
+
+import android.app.Application
+import androidx.lifecycle.AndroidViewModel
+import androidx.lifecycle.viewModelScope
+import com.example.teleprompter_xw.data.AppDatabase
+import com.example.teleprompter_xw.data.ScriptEntity
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.launch
+
+class ScriptViewModel(app: Application) : AndroidViewModel(app) {
+
+    private val dao = AppDatabase.get(app).scriptDao()
+
+    val scripts: StateFlow<List<ScriptEntity>> = dao.observeAll()
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+
+    suspend fun getScript(id: Long): ScriptEntity? = dao.getById(id)
+
+    /** 标题留空时，取文稿第一行非空文字（最多 20 字）作为标题 */
+    private fun deriveTitle(content: String): String {
+        val firstLine = content.lines().firstOrNull { it.isNotBlank() }?.trim() ?: ""
+        return firstLine.take(20).ifBlank { "无标题" }
+    }
+
+    fun save(id: Long?, title: String, content: String, onDone: () -> Unit) {
+        viewModelScope.launch {
+            val now = System.currentTimeMillis()
+            if (id == null) {
+                dao.upsert(
+                    ScriptEntity(
+                        title = title.ifBlank { deriveTitle(content) },
+                        content = content,
+                        createdAt = now,
+                        updatedAt = now
+                    )
+                )
+            } else {
+                val existing = dao.getById(id) ?: return@launch
+                dao.upsert(
+                    existing.copy(
+                        title = title.ifBlank { deriveTitle(content) },
+                        content = content,
+                        updatedAt = now
+                    )
+                )
+            }
+            onDone()
+        }
+    }
+
+    fun delete(id: Long) {
+        viewModelScope.launch { dao.deleteById(id) }
+    }
+}
