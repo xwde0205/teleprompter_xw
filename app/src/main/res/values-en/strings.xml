@@ -5,12 +5,12 @@
     <string name="home_title">Untethered Teleprompter</string>
     <string name="home_subtitle">Pick a script and start rolling</string>
     <string name="settings">Settings</string>
-    <string name="new_script">New Script</string>
+    <string name="new_script">New Lines</string>
     <string name="empty_title">No scripts yet</string>
     <string name="empty_hint">Tap the + button below to paste your script</string>
     <string name="delete">Delete</string>
     <string name="card_meta">%1$s · %2$d chars · ≈%3$s</string>
-    <string name="teleprompt_action">Teleprompt ▸</string>
+    <string name="teleprompt_action">Overlay</string>
 
     <!-- Duration estimate -->
     <string name="duration_sec_only">%1$ds</string>
@@ -23,7 +23,7 @@
     <string name="save">Save</string>
     <string name="hint_title">Title</string>
     <string name="hint_content">Paste your script here…</string>
-    <string name="editor_meta">%1$d chars · ≈%2$s spoken (280 chars/min)</string>
+    <string name="editor_meta">%1$d chars · ≈%2$s spoken (%3$d chars/min)</string>
 
     <!-- Settings -->
     <string name="settings_title">Overlay Settings</string>
@@ -31,7 +31,16 @@
     <string name="label_line_spacing">Line spacing</string>
     <string name="label_bg_opacity">Background opacity</string>
     <string name="label_marker_pos">Reading marker</string>
-    <string name="label_speed">Default speed</string>
+    <string name="label_speed">Speed</string>
+    <string name="label_start_countdown">Start countdown</string>
+    <string name="label_speech_rate">Speech rate</string>
+    <string name="dialog_completed_title">Completion mark</string>
+    <string name="dialog_completed_message">This script has been scrolled through completely. Remove the mark?</string>
+    <string name="dialog_keep_action">Dismiss</string>
+    <string name="dialog_clear_mark">Remove mark</string>
+    <string name="label_text_color">Text color</string>
+    <string name="label_text_bold">Bold text</string>
+    <string name="speed_preview_sample">Hi everyone, welcome back. Today I want to talk about why we still feel anxious even when we are working hard. The answer may be simple: we keep chasing outward while forgetting to look inward. Follow this line of text for the next few seconds and find the pace that feels most comfortable to read along with.</string>
     <string name="times_value">%1$.1f×</string>
     <string name="marker_value">%1$d%% from top</string>
     <string name="settings_tip">Tip: changes apply instantly. If the overlay is open, it refreshes in real time.</string>

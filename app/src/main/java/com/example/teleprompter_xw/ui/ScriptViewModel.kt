@@ -55,4 +55,9 @@ class ScriptViewModel(app: Application) : AndroidViewModel(app) {
     fun delete(id: Long) {
         viewModelScope.launch { dao.deleteById(id) }
     }
+
+    /** 取消完整滚动完成标记（completedAt 置 0） */
+    fun clearCompleted(id: Long) {
+        viewModelScope.launch { dao.clearCompleted(id) }
+    }
 }

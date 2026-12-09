@@ -1,0 +1,24 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <!-- 悬浮窗示意 glyph（亮色主题版）：取景/画面窗（深琥珀描边）+ 悬浮提词窗（深琥珀实心）+ 浅色文稿线条 -->
+    <path
+        android:strokeColor="#7A6000"
+        android:strokeWidth="1.6"
+        android:pathData="M3,5.5 h14 a2.2,2.2 0 0 1 2.2,2.2 v8 a2.2,2.2 0 0 1 -2.2,2.2 h-14 a2.2,2.2 0 0 1 -2.2,-2.2 v-8 a2.2,2.2 0 0 1 2.2,-2.2 Z"/>
+    <path
+        android:fillColor="#7A6000"
+        android:pathData="M4.5,9 h10.5 a1.6,1.6 0 0 1 1.6,1.6 v4.4 a1.6,1.6 0 0 1 -1.6,1.6 h-10.5 a1.6,1.6 0 0 1 -1.6,-1.6 v-4.4 a1.6,1.6 0 0 1 1.6,-1.6 Z"/>
+    <path
+        android:strokeColor="#F7F7F4"
+        android:strokeWidth="1.2"
+        android:strokeLineCap="round"
+        android:pathData="M5.5,11.5 H15.5"/>
+    <path
+        android:strokeColor="#F7F7F4"
+        android:strokeWidth="1.2"
+        android:strokeLineCap="round"
+        android:pathData="M5.5,14 H10.5"/>
+</vector>

@@ -1,14 +1,19 @@
 package com.example.teleprompter_xw.ui.theme
 
 import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Shapes
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.unit.dp
 
 // 品牌色：薛哥口播工作台的"影棚黄"
 val BrandYellow = Color(0xFFFFD400)
+/** 亮色主题下的品牌黄替代色：深琥珀（黄系），在浅色背景上保证可读性 */
+val BrandYellowDark = Color(0xFF7A6000)
 val StudioOnBrand = Color(0xFF141414)
 
 // ---------- 暗色（影棚）方案 ----------
@@ -67,6 +72,15 @@ private val DayColorScheme = lightColorScheme(
     error = Color(0xFFD84040)
 )
 
+/** Google 风格圆角体系：小控件 10 / 卡片 14 / 大容器 18 / 大弹层 24 */
+private val AppShapes = Shapes(
+    extraSmall = RoundedCornerShape(6.dp),
+    small = RoundedCornerShape(10.dp),
+    medium = RoundedCornerShape(14.dp),
+    large = RoundedCornerShape(18.dp),
+    extraLarge = RoundedCornerShape(24.dp)
+)
+
 @Composable
 fun Teleprompter_xwTheme(
     darkTheme: Boolean = isSystemInDarkTheme(),
@@ -76,6 +90,7 @@ fun Teleprompter_xwTheme(
     MaterialTheme(
         colorScheme = if (darkTheme) StudioColorScheme else DayColorScheme,
         typography = Typography,
+        shapes = AppShapes,
         content = content
     )
 }

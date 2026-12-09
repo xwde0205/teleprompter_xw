@@ -5,12 +5,12 @@
     <string name="home_title">不羁提词器</string>
     <string name="home_subtitle">选一条稿子，开拍</string>
     <string name="settings">设置</string>
-    <string name="new_script">新建稿件</string>
+    <string name="new_script">新建台词</string>
     <string name="empty_title">还没有稿件</string>
     <string name="empty_hint">点右下角新建，把口播稿粘贴进来</string>
     <string name="delete">删除</string>
     <string name="card_meta">%1$s · %2$d 字 · 约 %3$s</string>
-    <string name="teleprompt_action">提词 ▸</string>
+    <string name="teleprompt_action">悬浮提词</string>
 
     <!-- 时长估算 -->
     <string name="duration_sec_only">%1$d 秒</string>
@@ -23,7 +23,7 @@
     <string name="save">保存</string>
     <string name="hint_title">标题</string>
     <string name="hint_content">把口播稿粘贴到这里…</string>
-    <string name="editor_meta">%1$d 字 · 口播约 %2$s（按 280 字/分钟）</string>
+    <string name="editor_meta">%1$d 字 · 口播约 %2$s（按 %3$d 字/分钟）</string>
 
     <!-- 设置页 -->
     <string name="settings_title">提词窗设置</string>
@@ -31,7 +31,16 @@
     <string name="label_line_spacing">行距</string>
     <string name="label_bg_opacity">背景不透明度</string>
     <string name="label_marker_pos">读行标记位置</string>
-    <string name="label_speed">默认滚动速度</string>
+    <string name="label_speed">滚动速度</string>
+    <string name="label_start_countdown">开始倒计时</string>
+    <string name="label_speech_rate">语速</string>
+    <string name="dialog_completed_title">完成标记</string>
+    <string name="dialog_completed_message">这篇稿件已完成一次完整滚动，要取消这个标记吗？</string>
+    <string name="dialog_keep_action">取消操作</string>
+    <string name="dialog_clear_mark">取消标记</string>
+    <string name="label_text_color">文字颜色</string>
+    <string name="label_text_bold">文字加粗</string>
+    <string name="speed_preview_sample">各位好，欢迎来到不羁的心灵。今天想跟大家聊一个话题：为什么我们明明很努力，却还是感到焦虑？答案也许很简单——我们一直在向外追赶，却忘了向内看清。接下来的几分钟，请你跟着这行文字的节奏，找到最舒服的跟读速度。</string>
     <string name="times_value">%1$.1f 倍</string>
     <string name="marker_value">距顶部 %1$d%%</string>
     <string name="settings_tip">提示：以上设置保存后立即生效；如果提词窗已打开，界面会实时刷新。</string>

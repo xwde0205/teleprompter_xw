@@ -23,4 +23,12 @@ interface ScriptDao {
 
     @Query("DELETE FROM scripts WHERE id = :id")
     suspend fun deleteById(id: Long)
+
+    /** 标记完整滚动完成（从头到尾滚过一遍） */
+    @Query("UPDATE scripts SET completedAt = :time WHERE id = :id")
+    suspend fun markCompleted(id: Long, time: Long)
+
+    /** 取消完成标记 */
+    @Query("UPDATE scripts SET completedAt = 0 WHERE id = :id")
+    suspend fun clearCompleted(id: Long)
 }

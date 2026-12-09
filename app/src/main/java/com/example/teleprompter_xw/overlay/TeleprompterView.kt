@@ -4,7 +4,9 @@ import android.content.Context
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Paint
+import android.graphics.Typeface
 import android.graphics.Path
+import android.graphics.RectF
 import android.text.StaticLayout
 import android.text.TextPaint
 import android.util.TypedValue
@@ -20,17 +22,23 @@ class TeleprompterView(context: Context) : View(context) {
     companion object {
         /** 黄色标记线（与薛哥字幕重点色一致） */
         private const val MARKER_COLOR = 0xFFFFD400.toInt()
-        /** 速度档位上限（0–20，默认 10） */
-        private const val SPEED_LEVEL_MAX = 20f
-        /** 速度基准系数：10 档 ≈ 每秒 0.7 行，适合口播跟读 */
+        /** 右侧拖拽手柄尺寸（dp）：贴牢右缘的竖向胶囊 */
+        private const val HANDLE_W_DP = 22f
+        private const val HANDLE_H_DP = 52f
+        /** 速度档位上限（0–200，默认 10） */
+        private const val SPEED_LEVEL_MAX = 200f
+        /** 速度基准系数：100 档 ≈ 每秒 0.7 行，适合口播跟读 */
         private const val BASE_SPEED_FACTOR = 0.7f
     }
 
     /** 滚动到底结束时回调（用于呼出工具栏） */
     var onFinished: (() -> Unit)? = null
 
-    /** 滚动速度档位（0–20，默认 10；10 档 ≈ 每秒 0.7 行） */
-    var speedLevel = 10f
+    /** 从头到尾完整滚过一遍的回调（自动滚完或手动拖到底都算，一次文稿只触发一次） */
+    var onScrollCompleted: (() -> Unit)? = null
+
+    /** 滚动速度档位（0–200，默认 100；100 档 ≈ 每秒 0.7 行） */
+    var speedLevel = 100f
         private set
 
     var isRunning = false
@@ -47,7 +55,16 @@ class TeleprompterView(context: Context) : View(context) {
         color = MARKER_COLOR
         strokeWidth = 2f * density
     }
-    private val markerArrowPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+    /** 右侧拖拽手柄：半透明胶囊底 + 黄色描边 + 黄色横纹拖拽纹路 */
+    private val handleFillPaint = Paint().apply {
+        color = 0x2E101010
+    }
+    private val handleStrokePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        color = MARKER_COLOR
+        style = Paint.Style.STROKE
+        strokeWidth = 1.5f * density
+    }
+    private val handleGripPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         color = MARKER_COLOR
     }
 
@@ -58,12 +75,13 @@ class TeleprompterView(context: Context) : View(context) {
     private var scrollPx = 0f
     private var lastFrameNs = 0L
     private var finished = false
+    private var scrollCompletedNotified = false
 
     private fun sp(value: Float): Float =
         TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_SP, value, resources.displayMetrics)
 
     private val baseSpeedPxPerSec: Float
-        get() = textPaint.textSize * BASE_SPEED_FACTOR * (speedLevel / 10f)
+        get() = textPaint.textSize * BASE_SPEED_FACTOR * (speedLevel / 100f)
 
     private val markerY: Float
         get() = height * markerFraction
@@ -80,6 +98,7 @@ class TeleprompterView(context: Context) : View(context) {
                     if (l != null && scrollPx - markerY >= l.height) {
                         scrollPx = markerY + l.height
                         finished = true
+                        notifyScrollCompleted()
                         pause()
                         onFinished?.invoke()
                     }
@@ -100,8 +119,17 @@ class TeleprompterView(context: Context) : View(context) {
         pendingText = text
         scrollPx = 0f
         finished = false
+        scrollCompletedNotified = false
         rebuildLayout()
         invalidate()
+    }
+
+    /** 滚动进度到达末尾时通知（只通知一次） */
+    private fun notifyScrollCompleted() {
+        if (!scrollCompletedNotified) {
+            scrollCompletedNotified = true
+            onScrollCompleted?.invoke()
+        }
     }
 
     private fun rebuildLayout() {
@@ -121,10 +149,26 @@ class TeleprompterView(context: Context) : View(context) {
         invalidate()
     }
 
-    /** 直接设置速度档位（0–20，来自配置里的默认速度） */
+    /** 设置文稿文字颜色（来自配置 textColor），实时生效 */
+    fun setTextColor(color: Int) {
+        textPaint.color = color
+        invalidate()
+    }
+
+    /** 设置文稿文字是否加粗，实时生效 */
+    fun setTextBold(bold: Boolean) {
+        textPaint.typeface = if (bold) Typeface.DEFAULT_BOLD else Typeface.DEFAULT
+        rebuildLayout()
+        invalidate()
+    }
+
+    /** 直接设置速度档位（0–200，来自配置里的默认速度） */
     fun setSpeed(level: Float) {
         speedLevel = level.coerceIn(0f, SPEED_LEVEL_MAX)
     }
+
+    /** 当前文稿内容（供设置面板的速度预览复用） */
+    fun currentText(): String = pendingText
 
     /** 内容区手动拖拽：手指上滑 = 文字前进，下滑 = 回退 */
     fun scrubBy(deltaPx: Float) {
@@ -132,6 +176,8 @@ class TeleprompterView(context: Context) : View(context) {
         val maxScroll = l.height + markerY
         scrollPx = (scrollPx + deltaPx).coerceIn(0f, maxScroll)
         if (finished) finished = false
+        // 手动拖到底也算完整滚动一次
+        if (scrollPx >= maxScroll) notifyScrollCompleted()
         invalidate()
     }
 
@@ -162,18 +208,53 @@ class TeleprompterView(context: Context) : View(context) {
         val my = markerY
         // 黄色读行标记
         canvas.drawLine(0f, my, width.toFloat(), my, markerLinePaint)
-        val arrow = Path().apply {
-            moveTo(width - 14f * density, my - 6f * density)
-            lineTo(width - 4f * density, my)
-            lineTo(width - 14f * density, my + 6f * density)
-            close()
-        }
-        canvas.drawPath(arrow, markerArrowPaint)
+        drawDragHandle(canvas, my)
         // 滚动文本
         canvas.save()
         canvas.translate(paddingLeft.toFloat(), my - scrollPx)
         l.draw(canvas)
         canvas.restore()
+    }
+
+    /** 贴牢右缘的拖拽手柄：竖向胶囊（右缘两角为直角），内画三条黄色横纹表示可上下拖 */
+    private fun drawDragHandle(canvas: Canvas, my: Float) {
+        val handleW = HANDLE_W_DP * density
+        val handleH = HANDLE_H_DP * density
+        val left = width - handleW
+        val top = my - handleH / 2f
+        val r = 10f * density
+        val path = Path().apply {
+            addRoundRect(
+                RectF(left, top, width.toFloat(), top + handleH),
+                floatArrayOf(r, r, 0f, 0f, 0f, 0f, r, r),
+                Path.Direction.CW
+            )
+        }
+        canvas.drawPath(path, handleFillPaint)
+        canvas.drawPath(path, handleStrokePaint)
+        // 三条横纹：拖拽纹路
+        val barW = 10f * density
+        val barH = 2f * density
+        val gap = 4.5f * density
+        val cx = left + handleW / 2f
+        for (i in -1..1) {
+            val by = my + i * (barH + gap)
+            canvas.drawRoundRect(
+                RectF(cx - barW / 2f, by - barH / 2f, cx + barW / 2f, by + barH / 2f),
+                barH, barH, handleGripPaint
+            )
+        }
+    }
+
+    /** 判断本地坐标是否落在右侧拖拽手柄热区（四周略放宽，方便手指按住） */
+    fun isOnDragHandle(x: Float, y: Float): Boolean {
+        val expand = 12f * density
+        val handleW = HANDLE_W_DP * density
+        val handleH = HANDLE_H_DP * density
+        val my = markerY
+        return x >= width - handleW - expand / 2f &&
+            y >= my - handleH / 2f - expand &&
+            y <= my + handleH / 2f + expand
     }
 
     override fun onDetachedFromWindow() {

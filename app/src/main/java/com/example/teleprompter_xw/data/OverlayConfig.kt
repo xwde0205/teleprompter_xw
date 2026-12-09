@@ -1,8 +1,10 @@
 package com.example.teleprompter_xw.data
 
 import android.content.Context
+import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.floatPreferencesKey
+import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
@@ -13,7 +15,11 @@ data class OverlayConfig(
     val lineSpacingFactor: Float = 0.35f, // 行距附加量（相对字号）
     val backgroundOpacity: Float = 0.35f, // 背景不透明度 0~1
     val markerFraction: Float = 0.22f,  // 读行标记在视区高度的位置
-    val defaultSpeed: Float = 10f       // 新开提词窗的初始速度档位（0–20，默认 10）
+    val defaultSpeed: Float = 100f,     // 新开提词窗的初始速度档位（0–200，默认 100）
+    val startCountdownSec: Float = 3f,  // 开始滚动前的倒计时秒数（0–10，0 表示不倒计时直接开始）
+    val textColor: Int = 0xFFFFFFFF.toInt(), // 文稿文字颜色（ARGB，默认白色）
+    val textBold: Boolean = false,      // 文稿文字是否加粗
+    val speechRate: Float = 220f        // 口播语速（字/分钟，80–400，默认 220），用于估算时长
 )
 
 private val Context.overlayDataStore by preferencesDataStore(name = "overlay_settings")
@@ -26,6 +32,10 @@ class OverlayConfigRepository(private val context: Context) {
         val BG_OPACITY = floatPreferencesKey("bg_opacity")
         val MARKER = floatPreferencesKey("marker_fraction")
         val SPEED = floatPreferencesKey("default_speed")
+        val COUNTDOWN = floatPreferencesKey("start_countdown_sec")
+        val TEXT_COLOR = intPreferencesKey("text_color")
+        val TEXT_BOLD = booleanPreferencesKey("text_bold")
+        val SPEECH_RATE = floatPreferencesKey("speech_rate")
     }
 
     val configFlow: Flow<OverlayConfig> = context.overlayDataStore.data.map { prefs ->
@@ -34,16 +44,12 @@ class OverlayConfigRepository(private val context: Context) {
             lineSpacingFactor = prefs[Keys.LINE_SPACING] ?: 0.35f,
             backgroundOpacity = prefs[Keys.BG_OPACITY] ?: 0.35f,
             markerFraction = prefs[Keys.MARKER] ?: 0.22f,
-            defaultSpeed = run {
-            val raw = prefs[Keys.SPEED]
-            when {
-                // 未存过 → 默认档位
-                raw == null -> 10f
-                // 旧刻度（0–2 倍率）迁移到新刻度 0–20
-                raw <= 2.001f -> (raw * 10f).coerceIn(0f, 20f)
-                else -> raw.coerceIn(0f, 20f)
-            }
-        }
+            // 速度刻度 0–200，默认 100；不做旧刻度迁移钳制（旧逻辑会把 >20 的值钳回 20）
+            defaultSpeed = (prefs[Keys.SPEED] ?: 100f).coerceIn(0f, 200f),
+            startCountdownSec = (prefs[Keys.COUNTDOWN] ?: 3f).coerceIn(0f, 10f),
+            textColor = prefs[Keys.TEXT_COLOR] ?: 0xFFFFFFFF.toInt(),
+            textBold = prefs[Keys.TEXT_BOLD] ?: false,
+            speechRate = (prefs[Keys.SPEECH_RATE] ?: 220f).coerceIn(80f, 400f)
         )
     }
 
@@ -54,6 +60,10 @@ class OverlayConfigRepository(private val context: Context) {
             prefs[Keys.BG_OPACITY] = config.backgroundOpacity
             prefs[Keys.MARKER] = config.markerFraction
             prefs[Keys.SPEED] = config.defaultSpeed
+            prefs[Keys.COUNTDOWN] = config.startCountdownSec
+            prefs[Keys.TEXT_COLOR] = config.textColor
+            prefs[Keys.TEXT_BOLD] = config.textBold
+            prefs[Keys.SPEECH_RATE] = config.speechRate
         }
     }
 }
