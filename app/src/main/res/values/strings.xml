@@ -2,7 +2,7 @@
     <string name="app_name">不羁提词器</string>
 
     <!-- 主界面 -->
-    <string name="home_title">提词器</string>
+    <string name="home_title">不羁提词器</string>
     <string name="home_subtitle">选一条稿子，开拍</string>
     <string name="settings">设置</string>
     <string name="new_script">新建稿件</string>

@@ -2,7 +2,6 @@ package com.example.teleprompter_xw.ui.screens
 
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -17,12 +16,16 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.ArrowDropDown
+import androidx.compose.material.icons.filled.Check
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.RadioButton
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Text
@@ -146,35 +149,51 @@ fun SettingsScreen(
     }
 }
 
-/** 语言设置区：跟随系统 / 中文 / English，单选，改动立即生效并重建界面 */
+/** 语言设置：下拉菜单选择，跟随系统 / 中文 / English，改动立即生效并重建界面 */
 @Composable
 private fun LanguageSection(
     current: String,
     onSelect: (String) -> Unit
 ) {
+    var expanded by remember { mutableStateOf(false) }
     val options = listOf(
         "system" to stringResource(R.string.language_follow_system),
         "zh" to stringResource(R.string.language_chinese),
         "en" to stringResource(R.string.language_english)
     )
+    val currentLabel = options.firstOrNull { it.first == current }?.second
+        ?: options.first().second
+
     Column(modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp)) {
         Text(
             stringResource(R.string.label_language),
             style = MaterialTheme.typography.titleSmall
         )
-        options.forEach { (value, label) ->
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clickable { onSelect(value) }
-                    .padding(vertical = 6.dp),
-                verticalAlignment = Alignment.CenterVertically
+        Box(modifier = Modifier.fillMaxWidth().padding(top = 8.dp)) {
+            OutlinedButton(
+                onClick = { expanded = true },
+                modifier = Modifier.fillMaxWidth()
             ) {
-                RadioButton(
-                    selected = current == value,
-                    onClick = { onSelect(value) }
-                )
-                Text(label, style = MaterialTheme.typography.bodyMedium)
+                Text(currentLabel)
+                Spacer(Modifier.weight(1f))
+                Icon(Icons.Default.ArrowDropDown, contentDescription = null)
+            }
+            DropdownMenu(
+                expanded = expanded,
+                onDismissRequest = { expanded = false }
+            ) {
+                options.forEach { (value, label) ->
+                    DropdownMenuItem(
+                        text = { Text(label) },
+                        trailingIcon = if (current == value) {
+                            { Icon(Icons.Default.Check, contentDescription = null) }
+                        } else null,
+                        onClick = {
+                            expanded = false
+                            if (current != value) onSelect(value)
+                        }
+                    )
+                }
             }
         }
     }
