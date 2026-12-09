@@ -998,14 +998,24 @@ class TeleprompterOverlayService : Service() {
                 }, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
                 addView(android.widget.Switch(this@TeleprompterOverlayService).apply {
                     isChecked = latestConfig.textBold
-                    // 着色对齐 App 内设置页的 M3 Switch：选中=黄轨（亮色白钮/暗色深钮），未选中=灰轨浅钮（随主题）
-                    trackTintList = android.content.res.ColorStateList(
-                        arrayOf(intArrayOf(android.R.attr.state_checked), intArrayOf()),
-                        intArrayOf(0xFFFFD400.toInt(), uiSwitchTrackOff)
-                    )
+                    // 打开态：底色轨道 + 主题色描边 + 主题色圆钮（与 App 内设置页 M3 Switch / 滑杆按钮同款描边语言）
+                    val d = resources.displayMetrics.density
+                    val accent = uiAccent
+                    val trackFill = if (isLightUi) 0xFFFFFFFF.toInt() else 0xFF3A3B42.toInt()
+                    fun track(fill: Int, stroke: Int): GradientDrawable = GradientDrawable().apply {
+                        cornerRadius = 14f * d
+                        setColor(fill)
+                        setStroke((1.5f * d).toInt().coerceAtLeast(1), stroke)
+                        setSize((46 * d).toInt(), (28 * d).toInt())
+                    }
+                    trackDrawable = StateListDrawable().apply {
+                        addState(intArrayOf(android.R.attr.state_checked), track(trackFill, accent))
+                        addState(intArrayOf(), track(
+                            if (isLightUi) 0xFFE4E4DF.toInt() else 0xFF3A3B42.toInt(), 0x00000000))
+                    }
                     thumbTintList = android.content.res.ColorStateList(
                         arrayOf(intArrayOf(android.R.attr.state_checked), intArrayOf()),
-                        intArrayOf(if (isLightUi) 0xFFFFFFFF.toInt() else 0xFF151515.toInt(), uiSwitchThumbOff)
+                        intArrayOf(accent, uiSwitchThumbOff)
                     )
                     setOnCheckedChangeListener { _, checked ->
                         serviceScope.launch { configRepo.save(latestConfig.copy(textBold = checked)) }

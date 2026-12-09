@@ -63,6 +63,7 @@ import com.example.teleprompter_xw.ui.OverlaySettingSpec
 import com.example.teleprompter_xw.ui.OverlaySettingSpecs
 import com.example.teleprompter_xw.ui.SpeedPreviewView
 import com.example.teleprompter_xw.ui.theme.BrandYellow
+import com.example.teleprompter_xw.ui.theme.BrandYellowDark
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import android.app.Activity
@@ -171,14 +172,15 @@ fun SettingsScreen(
                 )
                 // 与悬浮窗设置面板共用同一套开关配色（见 TeleprompterOverlayService 的 Switch tintList）
                 val lightTheme = MaterialTheme.colorScheme.background.luminance() > 0.5f
+                val switchAccent = if (lightTheme) BrandYellowDark else BrandYellow
                 Switch(
                     checked = c.textBold,
                     onCheckedChange = { checked -> save(c.copy(textBold = checked)) },
                     colors = SwitchDefaults.colors(
-                        checkedTrackColor = BrandYellow,
-                        // 亮色主题用白钮（黑钮在黄轨上太突兀），暗色主题保持深色钮
-                        checkedThumbColor = if (lightTheme) Color.White else Color(0xFF151515),
-                        checkedBorderColor = Color.Transparent,
+                        // 打开态：底色轨道 + 主题色描边 + 主题色圆钮（与滑杆按钮/悬浮提词按钮同款描边语言）
+                        checkedTrackColor = if (lightTheme) Color.White else Color(0xFF3A3B42),
+                        checkedBorderColor = switchAccent,
+                        checkedThumbColor = switchAccent,
                         checkedIconColor = Color.Transparent,
                         uncheckedTrackColor = if (lightTheme) Color(0xFFE4E4DF) else Color(0xFF3A3B42),
                         uncheckedThumbColor = if (lightTheme) Color(0xFF9E9E9E) else Color(0xFF8E8E93),
