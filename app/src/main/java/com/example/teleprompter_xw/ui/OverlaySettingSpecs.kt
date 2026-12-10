@@ -5,12 +5,15 @@ import com.example.teleprompter_xw.R
 import com.example.teleprompter_xw.data.OverlayConfig
 import kotlin.math.roundToInt
 
+enum class SettingCategory { DISPLAY, CONTROL }
+
 /**
  * 设置项唯一来源：App 内设置页（Compose）与悬浮窗设置面板（View）共用同一份滑杆定义。
  * 增删设置项、调整范围/格式只改这里，两处界面自动保持一致，不重复代码。
  */
 data class OverlaySettingSpec(
     val labelRes: Int,
+    val category: SettingCategory,
     /** 滑杆取值范围 */
     val range: ClosedFloatingPointRange<Float>,
     /** 刻度档位数 */
@@ -41,6 +44,7 @@ object OverlaySettingSpecs {
     val all: List<OverlaySettingSpec> = listOf(
         OverlaySettingSpec(
             labelRes = R.string.label_font_size,
+            category = SettingCategory.DISPLAY,
             range = 14f..44f,
             steps = 30,
             valueOf = { it.fontSizeSp },
@@ -50,6 +54,7 @@ object OverlaySettingSpecs {
         ),
         OverlaySettingSpec(
             labelRes = R.string.label_line_spacing,
+            category = SettingCategory.DISPLAY,
             range = 0f..1f,
             steps = 100,
             valueOf = { it.lineSpacingFactor },
@@ -59,6 +64,7 @@ object OverlaySettingSpecs {
         ),
         OverlaySettingSpec(
             labelRes = R.string.label_bg_opacity,
+            category = SettingCategory.DISPLAY,
             range = 0f..0.95f,
             steps = 95,
             valueOf = { it.backgroundOpacity },
@@ -68,6 +74,7 @@ object OverlaySettingSpecs {
         ),
         OverlaySettingSpec(
             labelRes = R.string.label_marker_pos,
+            category = SettingCategory.DISPLAY,
             range = 0.05f..0.6f,
             steps = 55,
             valueOf = { it.markerFraction },
@@ -77,6 +84,7 @@ object OverlaySettingSpecs {
         ),
         OverlaySettingSpec(
             labelRes = R.string.label_speech_rate,
+            category = SettingCategory.CONTROL,
             range = 80f..400f,
             steps = 320,
             valueOf = { it.speechRate },
@@ -86,8 +94,9 @@ object OverlaySettingSpecs {
         ),
         OverlaySettingSpec(
             labelRes = R.string.label_start_countdown,
-            range = 0f..10f,
-            steps = 10,
+            category = SettingCategory.CONTROL,
+            range = 0f..15f,
+            steps = 15,
             valueOf = { it.startCountdownSec },
             format = { "${it.roundToInt()}" },
             update = { c, v -> c.copy(startCountdownSec = v) },
@@ -95,6 +104,7 @@ object OverlaySettingSpecs {
         ),
         OverlaySettingSpec(
             labelRes = R.string.label_speed,
+            category = SettingCategory.CONTROL,
             range = 0f..200f,
             steps = 200,
             valueOf = { it.defaultSpeed },
@@ -103,6 +113,9 @@ object OverlaySettingSpecs {
             isSpeed = true
         )
     )
+
+    val displaySpecs: List<OverlaySettingSpec> = all.filter { it.category == SettingCategory.DISPLAY }
+    val controlSpecs: List<OverlaySettingSpec> = all.filter { it.category == SettingCategory.CONTROL }
 
     /** 文稿文字颜色预设色板（App 内设置页与悬浮窗面板共用同一组） */
     val textColorPresets = intArrayOf(

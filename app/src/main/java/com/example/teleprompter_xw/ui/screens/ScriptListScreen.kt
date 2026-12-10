@@ -17,6 +17,9 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.rememberPagerState
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -36,6 +39,8 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Tab
+import androidx.compose.material3.TabRow
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
@@ -63,6 +68,7 @@ import kotlin.math.roundToInt
 import com.example.teleprompter_xw.ui.ScriptViewModel
 import com.example.teleprompter_xw.ui.theme.BrandYellow
 import com.example.teleprompter_xw.ui.theme.BrandYellowDark
+import kotlinx.coroutines.launch
 import androidx.compose.ui.graphics.luminance
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -100,11 +106,20 @@ fun ScriptListScreen(
 ) {
     val scripts by viewModel.scripts.collectAsState()
     val dateFormat = rememberDateFormatter()
+    val scope = androidx.compose.runtime.rememberCoroutineScope()
+    // 语速只在本屏收集一次：避免每张卡片各挂一个 DataStore Flow 收集器
+    val speechRate = rememberSpeechRate()
+
+    // 主页分两页：0 = 默认页（未完成稿件），1 = 完成页（完整滚动过的稿件）
+    val pagerState = rememberPagerState(pageCount = { 2 })
+    val pendingScripts = scripts.filter { it.completedAt == 0L }
+    val completedScripts = scripts.filter { it.completedAt > 0L }
 
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
         topBar = {
-            TopAppBar(
+            Column {
+                TopAppBar(
                 title = {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         // App 图标：与桌面/关于页同款（白圆底 + 悬浮提词窗）
@@ -152,9 +167,43 @@ fun ScriptListScreen(
                     containerColor = MaterialTheme.colorScheme.background
                 )
             )
+                // 主页两个页签：默认页 / 完成页，支持点击切换和左右滑动
+                // 文字用中性色（选中=正文色，未选中=次要灰色），品牌黄只留在指示条上
+                TabRow(
+                    selectedTabIndex = pagerState.currentPage,
+                    containerColor = MaterialTheme.colorScheme.background
+                ) {
+                    Tab(
+                        selected = pagerState.currentPage == 0,
+                        onClick = { scope.launch { pagerState.animateScrollToPage(0) } },
+                        selectedContentColor = MaterialTheme.colorScheme.onSurface,
+                        unselectedContentColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                        text = {
+                            Text(
+                                "${stringResource(R.string.tab_scripts)} (${pendingScripts.size})",
+                                fontWeight = FontWeight.SemiBold
+                            )
+                        }
+                    )
+                    Tab(
+                        selected = pagerState.currentPage == 1,
+                        onClick = { scope.launch { pagerState.animateScrollToPage(1) } },
+                        selectedContentColor = MaterialTheme.colorScheme.onSurface,
+                        unselectedContentColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                        text = {
+                            Text(
+                                "${stringResource(R.string.tab_completed)} (${completedScripts.size})",
+                                fontWeight = FontWeight.SemiBold
+                            )
+                        }
+                    )
+                }
+            }
         },
         floatingActionButton = {
-            ExtendedFloatingActionButton(
+            // 新建入口只放在默认页；完成页专注查看已完成稿件
+            if (pagerState.currentPage == 0) {
+                ExtendedFloatingActionButton(
                 onClick = onNewScript,
                 modifier = Modifier.height(38.dp),
                 shape = MaterialTheme.shapes.large,
@@ -174,49 +223,55 @@ fun ScriptListScreen(
                     fontWeight = FontWeight.SemiBold
                 )
             }
+            }
         }
     ) { innerPadding ->
-        if (scripts.isEmpty()) {
-            Column(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .padding(innerPadding),
-                verticalArrangement = Arrangement.Center,
-                horizontalAlignment = Alignment.CenterHorizontally
-            ) {
-                // 空状态：文案居中提示
-                Spacer(Modifier.height(16.dp))
-                Text(
-                    stringResource(R.string.empty_title),
-                    style = MaterialTheme.typography.titleMedium,
-                    color = MaterialTheme.colorScheme.onBackground
-                )
-                Spacer(Modifier.height(6.dp))
-                Text(
-                    stringResource(R.string.empty_hint),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-            }
-        } else {
-            LazyColumn(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .padding(innerPadding),
-                contentPadding = androidx.compose.foundation.layout.PaddingValues(
-                    start = 16.dp, end = 16.dp, top = 8.dp, bottom = 96.dp
-                ),
-                verticalArrangement = Arrangement.spacedBy(12.dp)
-            ) {
-                items(scripts, key = { it.id }) { script ->
-                    ScriptCard(
-                        script = script,
-                        dateText = dateFormat.format(Date(script.updatedAt)),
-                        onClick = { onOpenScript(script.id) },
-                        onDelete = { viewModel.delete(script.id) },
-                        onTeleprompt = { onTeleprompt(script) },
-                        onClearCompleted = { viewModel.clearCompleted(script.id) }
+        HorizontalPager(
+            state = pagerState,
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(innerPadding)
+        ) { page ->
+            val list = if (page == 0) pendingScripts else completedScripts
+            if (list.isEmpty()) {
+                Column(
+                    modifier = Modifier.fillMaxSize(),
+                    verticalArrangement = Arrangement.Center,
+                    horizontalAlignment = Alignment.CenterHorizontally
+                ) {
+                    Spacer(Modifier.height(16.dp))
+                    Text(
+                        // 两页空状态文案不同：默认页提示新建，完成页提示滚动完成才会出现在这里
+                        stringResource(if (page == 0) R.string.empty_title else R.string.empty_completed_title),
+                        style = MaterialTheme.typography.titleMedium,
+                        color = MaterialTheme.colorScheme.onBackground
                     )
+                    Spacer(Modifier.height(6.dp))
+                    Text(
+                        stringResource(if (page == 0) R.string.empty_hint else R.string.empty_completed_hint),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            } else {
+                LazyColumn(
+                    modifier = Modifier.fillMaxSize(),
+                    contentPadding = androidx.compose.foundation.layout.PaddingValues(
+                        start = 16.dp, end = 16.dp, top = 8.dp, bottom = 96.dp
+                    ),
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    items(list, key = { it.id }) { script ->
+                        ScriptCard(
+                            script = script,
+                            dateText = dateFormat.format(Date(script.updatedAt)),
+                            speechRate = speechRate,
+                            onClick = { onOpenScript(script.id) },
+                            onDelete = { viewModel.delete(script.id) },
+                            onTeleprompt = { onTeleprompt(script) },
+                            onClearCompleted = { viewModel.clearCompleted(script.id) }
+                        )
+                    }
                 }
             }
         }
@@ -231,6 +286,7 @@ private fun rememberDateFormatter(): SimpleDateFormat =
 private fun ScriptCard(
     script: ScriptEntity,
     dateText: String,
+    speechRate: Int,
     onClick: () -> Unit,
     onDelete: () -> Unit,
     onTeleprompt: () -> Unit,
@@ -324,7 +380,7 @@ private fun ScriptCard(
                             R.string.card_meta,
                             dateText,
                             script.content.count { !it.isWhitespace() },
-                            estimateSpeechDuration(script.content, rememberSpeechRate(), LocalContext.current)
+                            estimateSpeechDuration(script.content, speechRate, LocalContext.current)
                         ),
                         style = MaterialTheme.typography.labelMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,

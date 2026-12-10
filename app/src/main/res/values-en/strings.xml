@@ -8,6 +8,11 @@
     <string name="new_script">New Lines</string>
     <string name="empty_title">No scripts yet</string>
     <string name="empty_hint">Tap the + button below to paste your script</string>
+    <!-- Home tabs -->
+    <string name="tab_scripts">Scripts</string>
+    <string name="tab_completed">Completed</string>
+    <string name="empty_completed_title">No completed scripts yet</string>
+    <string name="empty_completed_hint">Scripts scrolled through completely in the prompter will show up here</string>
     <string name="delete">Delete</string>
     <string name="card_meta">%1$s · %2$d chars · ≈%3$s</string>
     <string name="teleprompt_action">Overlay</string>
@@ -59,8 +64,10 @@
 
     <!-- Overlay -->
     <string name="switch_script">Switch Script</string>
-    <string name="passthrough">Passthrough</string>
+    <string name="back_to_start">Back to start</string>
     <string name="rotate">Rotate</string>
+    <string name="rotation_menu_title">Rotation</string>
+    <string name="rotation_follow_system">Follow system</string>
     <string name="close">Close</string>
     <string name="resize_handle_desc">Drag to resize the window</string>
     <string name="rotation_toast">Window rotation: %1$d°</string>
@@ -68,9 +75,16 @@
     <string name="chars_suffix">%1$d chars</string>
     <string name="overlay_empty_scripts">No scripts yet — create one in the app</string>
     <string name="switched_toast">Switched to: %1$s</string>
-    <string name="passthrough_toast">Passthrough on: you can now use the camera directly. Pull down notifications and tap “Resume” to bring the prompter back</string>
     <string name="notification_channel_name">Floating teleprompter</string>
     <string name="notification_title">Teleprompter running</string>
-    <string name="notification_text">Keep this notification while filming to resume or close the prompter</string>
-    <string name="notification_resume">Resume</string>
+    <string name="notification_text">Keep this notification while filming to keep the prompter visible</string>
+    <string name="label_mirror_horizontal">Horizontal Mirror (Teleprompter Rig)</string>
+    <string name="label_text_centered">Center Text Alignment</string>
+    <string name="label_edge_fade">Top/Bottom Edge Fade</string>
+    <string name="label_remote_control">Bluetooth / Volume Key Control</string>
+    <string name="minimize_overlay">Minimize to Bubble</string>
+    <string name="restore_overlay">Restore Prompter</string>
+    <string name="bubble_badge">T</string>
+    <string name="settings_tab_display">Display</string>
+    <string name="settings_tab_control">Controls</string>
 </resources>

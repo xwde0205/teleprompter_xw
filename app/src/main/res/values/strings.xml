@@ -8,6 +8,11 @@
     <string name="new_script">新建台词</string>
     <string name="empty_title">还没有稿件</string>
     <string name="empty_hint">点右下角新建，把口播稿粘贴进来</string>
+    <!-- 主页页签 -->
+    <string name="tab_scripts">稿件</string>
+    <string name="tab_completed">已完成</string>
+    <string name="empty_completed_title">还没有完成的稿件</string>
+    <string name="empty_completed_hint">在提词窗里完整滚动过一遍的稿子，会出现在这里</string>
     <string name="delete">删除</string>
     <string name="card_meta">%1$s · %2$d 字 · 约 %3$s</string>
     <string name="teleprompt_action">悬浮提词</string>
@@ -59,8 +64,10 @@
 
     <!-- 悬浮窗 -->
     <string name="switch_script">切换文稿</string>
-    <string name="passthrough">穿透</string>
+    <string name="back_to_start">回到开头</string>
     <string name="rotate">旋转</string>
+    <string name="rotation_menu_title">旋转方向</string>
+    <string name="rotation_follow_system">跟随系统</string>
     <string name="close">关闭</string>
     <string name="resize_handle_desc">拖拽改变窗口大小</string>
     <string name="rotation_toast">窗口方向：%1$d°</string>
@@ -68,9 +75,16 @@
     <string name="chars_suffix">%1$d字</string>
     <string name="overlay_empty_scripts">还没有稿件，去 App 里新建吧</string>
     <string name="switched_toast">已切换：%1$s</string>
-    <string name="passthrough_toast">已穿透：现在可以直接操作相机，下拉通知栏点「恢复控制」找回提词窗</string>
     <string name="notification_channel_name">悬浮提词</string>
     <string name="notification_title">悬浮提词运行中</string>
-    <string name="notification_text">拍摄时保持此通知，可恢复或关闭提词窗</string>
-    <string name="notification_resume">恢复控制</string>
+    <string name="notification_text">拍摄时保持此通知，提词窗持续显示</string>
+    <string name="label_mirror_horizontal">水平镜像（提词架模式）</string>
+    <string name="label_text_centered">文本居中对齐</string>
+    <string name="label_edge_fade">上下边缘渐变聚焦</string>
+    <string name="label_remote_control">蓝牙遥控 / 音量键启停</string>
+    <string name="minimize_overlay">收起为悬浮球</string>
+    <string name="restore_overlay">展开提词窗</string>
+    <string name="bubble_badge">词</string>
+    <string name="settings_tab_display">显示排版</string>
+    <string name="settings_tab_control">滚动控制</string>
 </resources>

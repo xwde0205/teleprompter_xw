@@ -3,10 +3,15 @@ package com.example.teleprompter_xw.overlay
 import android.content.Context
 import android.graphics.Canvas
 import android.graphics.Color
+import android.graphics.LinearGradient
 import android.graphics.Paint
-import android.graphics.Typeface
 import android.graphics.Path
+import android.graphics.PorterDuff
+import android.graphics.PorterDuffXfermode
 import android.graphics.RectF
+import android.graphics.Shader
+import android.graphics.Typeface
+import android.text.Layout
 import android.text.StaticLayout
 import android.text.TextPaint
 import android.util.TypedValue
@@ -72,6 +77,13 @@ class TeleprompterView(context: Context) : View(context) {
     private var pendingText: String = ""
     private var lineSpacingFactor = 0.35f
     private var markerFraction = 0.22f
+    private var mirrorHorizontal = false
+    private var textCentered = false
+    private var edgeFade = false
+    private val fadeMaskPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        xfermode = PorterDuffXfermode(PorterDuff.Mode.DST_IN)
+    }
+    private var fadeMaskHeight = -1
     private var scrollPx = 0f
     private var lastFrameNs = 0L
     private var finished = false
@@ -88,31 +100,36 @@ class TeleprompterView(context: Context) : View(context) {
 
     private val frameCallback = object : Choreographer.FrameCallback {
         override fun doFrame(frameTimeNanos: Long) {
-            if (isRunning) {
-                val last = lastFrameNs
-                lastFrameNs = frameTimeNanos
-                if (last > 0L) {
-                    val dt = (frameTimeNanos - last) / 1_000_000_000f
-                    scrollPx += baseSpeedPxPerSec * dt
-                    val l = layout
-                    if (l != null && scrollPx - markerY >= l.height) {
-                        scrollPx = markerY + l.height
-                        finished = true
-                        notifyScrollCompleted()
-                        pause()
-                        onFinished?.invoke()
-                    }
-                    invalidate()
-                }
-            } else {
+            // 不滚动或已脱离窗口时停止自我 repost：省电，窗口 GONE 也不空转；play() 时重新挂回
+            if (!isRunning || !isAttachedToWindow) {
+                callbackScheduled = false
                 lastFrameNs = 0L
+                return
+            }
+            val last = lastFrameNs
+            lastFrameNs = frameTimeNanos
+            if (last > 0L) {
+                val dt = (frameTimeNanos - last) / 1_000_000_000f
+                scrollPx += baseSpeedPxPerSec * dt
+                val l = layout
+                if (l != null && scrollPx - markerY >= l.height) {
+                    scrollPx = markerY + l.height
+                    finished = true
+                    notifyScrollCompleted()
+                    pause()
+                    onFinished?.invoke()
+                }
+                invalidate()
             }
             Choreographer.getInstance().postFrameCallback(this)
         }
     }
 
+    /** 帧回调是否已挂在 Choreographer 上（防止 play/pause 快速切换导致重复挂载） */
+    private var callbackScheduled = false
+
     init {
-        Choreographer.getInstance().postFrameCallback(frameCallback)
+        // 不再常驻挂帧回调：静止时不占用每一帧，play() 时才挂回
     }
 
     fun setText(text: String) {
@@ -133,9 +150,11 @@ class TeleprompterView(context: Context) : View(context) {
     }
 
     private fun rebuildLayout() {
-        val width = width - paddingLeft - paddingRight
-        layout = if (pendingText.isBlank() || width <= 0) null else StaticLayout.Builder
-            .obtain(pendingText, 0, pendingText.length, textPaint, width)
+        val availW = width - paddingLeft - paddingRight
+        val align = if (textCentered) Layout.Alignment.ALIGN_CENTER else Layout.Alignment.ALIGN_NORMAL
+        layout = if (pendingText.isBlank() || availW <= 0) null else StaticLayout.Builder
+            .obtain(pendingText, 0, pendingText.length, textPaint, availW)
+            .setAlignment(align)
             .setLineSpacing(lineSpacingFactor * textPaint.textSize, 1f)
             .build()
     }
@@ -157,9 +176,37 @@ class TeleprompterView(context: Context) : View(context) {
 
     /** 设置文稿文字是否加粗，实时生效 */
     fun setTextBold(bold: Boolean) {
-        textPaint.typeface = if (bold) Typeface.DEFAULT_BOLD else Typeface.DEFAULT
-        rebuildLayout()
-        invalidate()
+        val tf = if (bold) Typeface.DEFAULT_BOLD else Typeface.DEFAULT
+        if (textPaint.typeface != tf) {
+            textPaint.typeface = tf
+            rebuildLayout()
+            invalidate()
+        }
+    }
+
+    /** 设置水平镜像翻转（配合分光镜提词架），实时生效 */
+    fun setMirrorHorizontal(mirror: Boolean) {
+        if (mirrorHorizontal != mirror) {
+            mirrorHorizontal = mirror
+            invalidate()
+        }
+    }
+
+    /** 设置文稿文本是否居中对齐，实时生效 */
+    fun setTextCentered(centered: Boolean) {
+        if (textCentered != centered) {
+            textCentered = centered
+            rebuildLayout()
+            invalidate()
+        }
+    }
+
+    /** 设置上下边缘渐变淡出（聚焦当前读行区），实时生效 */
+    fun setEdgeFade(enabled: Boolean) {
+        if (edgeFade != enabled) {
+            edgeFade = enabled
+            invalidate()
+        }
     }
 
     /** 直接设置速度档位（0–200，来自配置里的默认速度） */
@@ -183,11 +230,26 @@ class TeleprompterView(context: Context) : View(context) {
 
     fun play() {
         if (finished) { scrollPx = 0f; finished = false }
-        isRunning = true
-        lastFrameNs = 0L
+        if (!isRunning) {
+            isRunning = true
+            lastFrameNs = 0L
+            if (!callbackScheduled) {
+                callbackScheduled = true
+                Choreographer.getInstance().postFrameCallback(frameCallback)
+            }
+        }
     }
 
     fun pause() { isRunning = false }
+
+    /** 回到滚动起点：暂停 + 进度归零 + 清除完成态（下一次完整滚动会重新打完成标记） */
+    fun resetToStart() {
+        pause()
+        scrollPx = 0f
+        finished = false
+        scrollCompletedNotified = false
+        invalidate()
+    }
 
     fun togglePlay() {
         if (isRunning) pause() else play()
@@ -196,8 +258,10 @@ class TeleprompterView(context: Context) : View(context) {
 
     override fun onSizeChanged(w: Int, h: Int, oldw: Int, oldh: Int) {
         super.onSizeChanged(w, h, oldw, oldh)
-        // 尺寸变化后按新宽度重排版（含首次测量前 setText 的场景）
-        rebuildLayout()
+        // StaticLayout 仅依赖可用宽度；高度变化时跳过重排，降低实时缩放开销
+        if (w != oldw || (layout == null && pendingText.isNotBlank())) {
+            rebuildLayout()
+        }
     }
 
     override fun onDraw(canvas: Canvas) {
@@ -209,11 +273,36 @@ class TeleprompterView(context: Context) : View(context) {
         // 黄色读行标记
         canvas.drawLine(0f, my, width.toFloat(), my, markerLinePaint)
         drawDragHandle(canvas, my)
-        // 滚动文本
-        canvas.save()
-        canvas.translate(paddingLeft.toFloat(), my - scrollPx)
-        l.draw(canvas)
-        canvas.restore()
+        // 滚动文本（支持水平镜像与上下边缘渐变淡出）
+        if (edgeFade && height > 0) {
+            if (fadeMaskHeight != height) {
+                fadeMaskHeight = height
+                fadeMaskPaint.shader = LinearGradient(
+                    0f, 0f, 0f, height.toFloat(),
+                    intArrayOf(0x00000000, 0xFFFFFFFF.toInt(), 0xFFFFFFFF.toInt(), 0x00000000),
+                    floatArrayOf(0f, 0.16f, 0.78f, 1f),
+                    Shader.TileMode.CLAMP
+                )
+            }
+            val layer = canvas.saveLayer(0f, 0f, width.toFloat(), height.toFloat(), null)
+            canvas.save()
+            if (mirrorHorizontal) {
+                canvas.scale(-1f, 1f, width / 2f, 0f)
+            }
+            canvas.translate(paddingLeft.toFloat(), my - scrollPx)
+            l.draw(canvas)
+            canvas.restore()
+            canvas.drawRect(0f, 0f, width.toFloat(), height.toFloat(), fadeMaskPaint)
+            canvas.restoreToCount(layer)
+        } else {
+            canvas.save()
+            if (mirrorHorizontal) {
+                canvas.scale(-1f, 1f, width / 2f, 0f)
+            }
+            canvas.translate(paddingLeft.toFloat(), my - scrollPx)
+            l.draw(canvas)
+            canvas.restore()
+        }
     }
 
     /** 贴牢右缘的拖拽手柄：竖向胶囊（右缘两角为直角），内画三条黄色横纹表示可上下拖 */
@@ -259,6 +348,7 @@ class TeleprompterView(context: Context) : View(context) {
 
     override fun onDetachedFromWindow() {
         super.onDetachedFromWindow()
+        callbackScheduled = false
         Choreographer.getInstance().removeFrameCallback(frameCallback)
     }
 }
