@@ -28,6 +28,10 @@ English | [中文](CHANGELOG.md)
 
 - Touch passthrough (the old "Passthrough" button position is now "Back to start")
 
+### Fixed
+
+- The scroll-speed slider in settings had no effect on the running prompter window (config changes were not propagated to the overlay)
+
 ## v1.0 (2026-12-09)
 
 - Initial release: floating prompter window, one-tap start (3-second countdown auto-scroll), draggable window, whole-window rotation, Room-based script management, fine-tuned font size / line spacing / background opacity / reading-marker position, Chinese & English UI, light & dark themes

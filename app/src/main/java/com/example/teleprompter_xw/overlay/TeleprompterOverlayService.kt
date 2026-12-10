@@ -1267,6 +1267,7 @@ class TeleprompterOverlayService : Service() {
         teleprompterView.setMirrorHorizontal(config.mirrorHorizontal)
         teleprompterView.setTextCentered(config.textCentered)
         teleprompterView.setEdgeFade(config.edgeFade)
+        teleprompterView.setSpeed(config.defaultSpeed)
         syncRemoteControl(config.remoteControlEnabled)
         val density = resources.displayMetrics.density
         val alpha = (config.backgroundOpacity.coerceIn(0.1f, 0.95f) * 255).toInt()
