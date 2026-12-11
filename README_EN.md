@@ -33,7 +33,7 @@ Grab the latest APK from [Releases](https://github.com/xwde0205/teleprompter_xw/
 - **Script management**: multiple scripts stored locally in Room; if the title is left blank, the first line of the script is used automatically; scripts scrolled through completely are archived into the "Completed" tab
 - **Fine-tuned controls**: font size / line spacing / background opacity / reading-marker position / scroll speed (with live preview) / speech rate / countdown, applied instantly
 - **Teleprompter rig support**: horizontal mirror (beam-splitter rigs), centered text alignment, top/bottom edge fade
-- **Bluetooth remote**: Bluetooth shutter remote / headset volume keys control playback (volume up = play/pause, volume down = back to start)
+- **Bluetooth remote · follows camera recording**: when the overlay sits on top of the system camera, the teleprompter starts scrolling the moment a Bluetooth remote starts recording, and pauses automatically when recording ends (enable "Bluetooth Remote · Follow Camera Recording" in the overlay settings)
 - **Multilingual**: UI in Chinese and English — follow the system language or switch in-app
 - **Light & dark themes**: studio dark / daylight light, switching with the system
 
@@ -58,7 +58,7 @@ Output goes to `app/build/outputs/apk/`.
 2. Create a script and paste your voice-over text (title auto-fills from the first line if left blank)
 3. Tap "Teleprompt" on the card to open the floating window
 4. Switch back to the camera, tap the center button on the overlay, and it starts scrolling after the countdown
-5. Mid-take, collapse it into a floating bubble to free up the frame, or control playback with a Bluetooth remote / volume keys
+5. Mid-take, collapse it into a floating bubble to free up the frame; with "Bluetooth Remote · Follow Camera Recording" enabled, starting/stopping recording with the remote also starts/pauses the teleprompter automatically
 6. Scripts scrolled through completely land in the "Completed" tab on the home screen
 
 ## License
