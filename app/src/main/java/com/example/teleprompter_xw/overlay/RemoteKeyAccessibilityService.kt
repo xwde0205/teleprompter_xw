@@ -13,12 +13,16 @@ import android.view.accessibility.AccessibilityManager
  * 无障碍按键监听：部分机型不把硬件音量键转发给后台 MediaSession，
  * 蓝牙「音量键型」遥控（自拍器/相机遥控）按音量+ 时系统只会调音量。
  *
- * 本服务通过 FLAG_REQUEST_FILTER_KEY_EVENTS 全局拦截按键：
- * - 仅当 [captureEnabled]（悬浮窗可见 + 遥控开关开启）时才消费音量键并回调悬浮窗服务；
- * - 其余情况一律返回 false，完全不影响正常音量调节。
+ * 本服务通过 FLAG_REQUEST_FILTER_KEY_EVENTS 全局观察按键：
+ * - 仅当 [captureEnabled]（悬浮窗可见 + 遥控开关开启）时，回调悬浮窗服务
+ *   同步联动播放/暂停；
+ * - 一律返回 false 不消费按键——音量+/− 照常传给前台应用：
+ *   悬浮窗叠在系统相机上时，蓝牙遥控「开始拍摄」的同时提词器同步开始滚动，
+ *   其余时候音量调节也完全正常。
  *
- * 媒体键（播放/暂停/快进快退）仍由 OverlayRemoteController 的 MediaSession 处理，
- * 两者互不冲突：无障碍过滤优先级最高，音量键不会再漏到系统音量。
+ * 媒体键（播放/暂停/快进快退）仍由 OverlayRemoteController 的 MediaSession 处理。
+ * 注意：captureEnabled 时 MediaSession 的 VolumeProvider 会跳过音量键，
+ * 避免与这里的观察回调重复触发。
  */
 class RemoteKeyAccessibilityService : AccessibilityService() {
 
@@ -65,16 +69,13 @@ class RemoteKeyAccessibilityService : AccessibilityService() {
 
     override fun onKeyEvent(event: KeyEvent): Boolean {
         if (!captureEnabled) return false
-        return when {
-            event.keyCode == KeyEvent.KEYCODE_VOLUME_UP -> {
-                if (event.action == KeyEvent.ACTION_DOWN) onVolumeKey?.invoke(event.keyCode)
-                true // DOWN/UP 都吞掉，避免音量条乱跳或重复触发
-            }
-            event.keyCode == KeyEvent.KEYCODE_VOLUME_DOWN -> {
-                if (event.action == KeyEvent.ACTION_DOWN) onVolumeKey?.invoke(event.keyCode)
-                true
-            }
-            else -> false
+        // 只观察不消费：音量键继续传给前台应用（相机快门/音量条照常），
+        // 提词器同步联动；ACTION_UP 不回调，避免重复触发
+        if (event.action != KeyEvent.ACTION_DOWN) return false
+        when (event.keyCode) {
+            KeyEvent.KEYCODE_VOLUME_UP -> onVolumeKey?.invoke(event.keyCode)
+            KeyEvent.KEYCODE_VOLUME_DOWN -> onVolumeKey?.invoke(event.keyCode)
         }
+        return false
     }
 }

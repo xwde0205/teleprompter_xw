@@ -75,9 +75,11 @@ internal class OverlayRemoteController(
                     return super.onMediaButtonEvent(mediaButtonIntent)
                 }
             }, mainHandler)
-            // 蓝牙自拍器/相机遥控通常发送音量+，映射为播放/暂停；音量- 回到开头
+            // 蓝牙自拍器/相机遥控通常发送音量+，映射为播放/暂停；音量- 回到开头。
+            // 无障碍监听开启时音量键已由 RemoteKeyAccessibilityService 同步联动，这里跳过防止重复触发
             setPlaybackToRemote(object : VolumeProvider(VOLUME_CONTROL_RELATIVE, 100, 50) {
                 override fun onAdjustVolume(direction: Int) {
+                    if (RemoteKeyAccessibilityService.captureEnabled) return
                     mainHandler.post {
                         if (direction > 0) {
                             onTogglePlayback()
