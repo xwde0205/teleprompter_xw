@@ -63,6 +63,8 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.teleprompter_xw.R
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.combinedClickable
 import com.example.teleprompter_xw.data.ScriptEntity
 import kotlin.math.roundToInt
 import com.example.teleprompter_xw.ui.ScriptViewModel
@@ -110,10 +112,10 @@ fun ScriptListScreen(
     // 语速只在本屏收集一次：避免每张卡片各挂一个 DataStore Flow 收集器
     val speechRate = rememberSpeechRate()
 
-    // 主页分两页：0 = 默认页（未完成稿件），1 = 完成页（完整滚动过的稿件）
+    // 主页分两页：0 = 默认页（未完成稿件），1 = 完成页（完整滚动过的稿件，按完成时间倒序）
     val pagerState = rememberPagerState(pageCount = { 2 })
     val pendingScripts = scripts.filter { it.completedAt == 0L }
-    val completedScripts = scripts.filter { it.completedAt > 0L }
+    val completedScripts = scripts.filter { it.completedAt > 0L }.sortedByDescending { it.completedAt }
 
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
@@ -262,13 +264,19 @@ fun ScriptListScreen(
                     verticalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
                     items(list, key = { it.id }) { script ->
+                        // 完成页卡片显示完成时间而非编辑时间
+                        val cardDate = dateFormat.format(
+                            Date(if (page == 1) script.completedAt else script.updatedAt)
+                        )
                         ScriptCard(
                             script = script,
-                            dateText = dateFormat.format(Date(script.updatedAt)),
+                            dateText = cardDate,
+                            showCompletionDate = page == 1,
                             speechRate = speechRate,
                             onClick = { onOpenScript(script.id) },
                             onDelete = { viewModel.delete(script.id) },
                             onTeleprompt = { onTeleprompt(script) },
+                            onMarkCompleted = { viewModel.markCompleted(script.id) },
                             onClearCompleted = { viewModel.clearCompleted(script.id) }
                         )
                     }
@@ -282,17 +290,42 @@ fun ScriptListScreen(
 private fun rememberDateFormatter(): SimpleDateFormat =
     androidx.compose.runtime.remember { SimpleDateFormat("MM-dd HH:mm", Locale.getDefault()) }
 
+@OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
 @Composable
 private fun ScriptCard(
     script: ScriptEntity,
     dateText: String,
+    showCompletionDate: Boolean,
     speechRate: Int,
     onClick: () -> Unit,
     onDelete: () -> Unit,
     onTeleprompt: () -> Unit,
+    onMarkCompleted: () -> Unit,
     onClearCompleted: () -> Unit
 ) {
     var showClearDialog by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
+    // 长按未完成稿件：弹窗确认手动标记已完成
+    var showMarkDialog by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
+    if (showMarkDialog) {
+        AlertDialog(
+            onDismissRequest = { showMarkDialog = false },
+            title = { Text(stringResource(R.string.dialog_mark_completed_title)) },
+            text = { Text(stringResource(R.string.dialog_mark_completed_message)) },
+            dismissButton = {
+                TextButton(onClick = { showMarkDialog = false }) {
+                    Text(stringResource(R.string.dialog_keep_action))
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    showMarkDialog = false
+                    onMarkCompleted()
+                }) {
+                    Text(stringResource(R.string.dialog_mark_completed_confirm))
+                }
+            }
+        )
+    }
     if (showClearDialog) {
         AlertDialog(
             onDismissRequest = { showClearDialog = false },
@@ -317,8 +350,15 @@ private fun ScriptCard(
         )
     }
     Card(
-        onClick = onClick,
-        modifier = Modifier.fillMaxWidth(),
+        modifier = Modifier
+            .fillMaxWidth()
+            .combinedClickable(
+                onClick = onClick,
+                // 长按条目：未完成 → 弹窗确认标记已完成；已完成 → 弹窗确认取消标记
+                onLongClick = {
+                    if (script.completedAt > 0) showClearDialog = true else showMarkDialog = true
+                }
+            ),
         shape = MaterialTheme.shapes.large,
         colors = CardDefaults.cardColors(
             containerColor = MaterialTheme.colorScheme.surfaceContainer
@@ -378,7 +418,8 @@ private fun ScriptCard(
                     Text(
                         text = stringResource(
                             R.string.card_meta,
-                            dateText,
+                            // 完成页显示完成时间（前缀「完成于」），默认页显示编辑时间
+                            if (showCompletionDate) stringResource(R.string.completed_date_prefix, dateText) else dateText,
                             script.content.count { !it.isWhitespace() },
                             estimateSpeechDuration(script.content, speechRate, LocalContext.current)
                         ),

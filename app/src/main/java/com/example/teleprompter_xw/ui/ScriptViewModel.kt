@@ -40,16 +40,24 @@ class ScriptViewModel(app: Application) : AndroidViewModel(app) {
                 )
             } else {
                 val existing = dao.getById(id) ?: return@launch
+                // 改稿自动重置完成标记：文稿内容变了，之前的「已完成」作废（仅改标题不重置）
+                val contentChanged = existing.content != content
                 dao.upsert(
                     existing.copy(
                         title = title.ifBlank { deriveTitle(content) },
                         content = content,
-                        updatedAt = now
+                        updatedAt = now,
+                        completedAt = if (contentChanged) 0L else existing.completedAt
                     )
                 )
             }
             onDone()
         }
+    }
+
+    /** 手动标记已完成（completedAt = 当前时间），归入「已完成」页签 */
+    fun markCompleted(id: Long) {
+        viewModelScope.launch { dao.markCompleted(id, System.currentTimeMillis()) }
     }
 
     fun delete(id: Long) {

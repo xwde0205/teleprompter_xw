@@ -2,6 +2,17 @@
 
 English | [中文](CHANGELOG.md)
 
+## v1.2 (in development)
+
+### Added
+
+- **Manual completion marking**: long-press a script item and confirm to mark it as completed (moves to the "Completed" tab); long-press a completed item to remove the mark
+- The "Completed" tab is sorted by completion time (newest first), and cards show the completion time (the default tab still shows the edit time)
+
+### Changed
+
+- Editing a script's content now clears its completion mark automatically (title-only changes are unaffected)
+
 ## v1.1 (2026-12-10)
 
 ### Added
