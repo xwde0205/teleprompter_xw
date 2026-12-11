@@ -47,6 +47,8 @@
     <string name="dialog_mark_completed_message">要把这篇稿件标记为已完成吗？标记后会归入「已完成」页签</string>
     <string name="dialog_mark_completed_confirm">标记完成</string>
     <string name="completed_date_prefix">完成于 %1$s</string>
+    <string name="sort_by_completion_time">排序：完成时间（新→旧）</string>
+    <string name="sort_by_created_time">排序：创建时间（新→旧）</string>
     <string name="label_text_color">文字颜色</string>
     <string name="label_text_bold">文字加粗</string>
     <string name="speed_preview_sample">各位好，欢迎来到不羁的心灵。今天想跟大家聊一个话题：为什么我们明明很努力，却还是感到焦虑？答案也许很简单——我们一直在向外追赶，却忘了向内看清。接下来的几分钟，请你跟着这行文字的节奏，找到最舒服的跟读速度。</string>
