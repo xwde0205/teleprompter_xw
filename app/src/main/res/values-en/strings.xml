@@ -54,6 +54,8 @@
     <string name="import_cancel">Cancel</string>
     <string name="imported_toast">Imported “%1$s”</string>
     <string name="import_duplicate_toast">This script is already in the library</string>
+    <string name="deleted_snackbar">Deleted “%1$s”</string>
+    <string name="undo">Undo</string>
     <string name="sort_current_completion">By completion</string>
     <string name="sort_current_created">By created</string>
     <string name="sort_current_updated">By edited</string>

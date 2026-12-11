@@ -57,17 +57,38 @@ fun ScriptEditorScreen(
 ) {
     var title by remember { mutableStateOf("") }
     var content by remember { mutableStateOf("") }
+    // 自动保存的落点 id：新建首次自动入库后切换为更新模式，保存按钮也用它避免重复建条
+    var savedId by remember { mutableStateOf(scriptId) }
+    // 上次已入库的标题/正文基线：与当前输入不一致才触发自动保存
+    var lastSavedTitle by remember { mutableStateOf("") }
+    var lastSavedContent by remember { mutableStateOf("") }
 
     LaunchedEffect(scriptId) {
         if (scriptId != null) {
             viewModel.getScript(scriptId)?.let {
                 title = it.title
                 content = it.content
+                savedId = scriptId
+                lastSavedTitle = it.title
+                lastSavedContent = it.content
             }
         }
     }
 
+    // 自动保存草稿：输入停止 1.5 秒后无感入库，闪退/误退不丢稿；空稿不落库
+    LaunchedEffect(title, content) {
+        if (title != lastSavedTitle || content != lastSavedContent) {
+            kotlinx.coroutines.delay(1500)
+            if (title.isBlank() && content.isBlank()) return@LaunchedEffect
+            savedId = viewModel.saveDraft(savedId, title, content)
+            lastSavedTitle = title
+            lastSavedContent = content
+        }
+    }
+
     val context = androidx.compose.ui.platform.LocalContext.current
+    // 系统返回键回到列表（此前没注册 BackHandler，返回键会直接退出 App）
+    androidx.activity.compose.BackHandler { onBack() }
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
         topBar = {
@@ -84,8 +105,8 @@ fun ScriptEditorScreen(
                     }
                 },
                 actions = {
-                    // 保存：顶栏文字按钮（Google 应用惯例），主色高亮
-                    TextButton(onClick = { viewModel.save(scriptId, title, content, onSaved) }) {
+                    // 保存：顶栏文字按钮（Google 应用惯例），主色高亮；用 savedId 避免与自动保存重复建条
+                    TextButton(onClick = { viewModel.save(savedId, title, content) { onSaved() } }) {
                         Icon(
                             Icons.Default.Check,
                             contentDescription = null,

@@ -7,6 +7,8 @@ English | [中文](CHANGELOG.md)
 ### Added
 
 - **Clipboard quick import**: copy a script in WeChat, switch back to the app and a bottom import sheet pops up automatically (title from the first line, content preview, duplicate content won't be imported twice), with "Import" and "Import & Edit" actions
+- **Undo delete**: after deleting a script a snackbar with "Undo" appears; tapping it restores the script as it was (id, timestamps and completion mark included)
+- **Editor autosave**: drafts are saved silently 1.5 s after typing stops — crashes or accidental exits no longer lose your script; empty drafts are not stored
 - **Manual completion marking**: long-press a script item and confirm to mark it as completed (moves to the "Completed" tab); long-press a completed item to remove the mark
 - The "Completed" tab is sorted by completion time (newest first), and cards show the completion time (the default tab still shows the edit time)
 - The "Completed" tab supports switching the sort order: completion time / created time / last edited (both newest first)
@@ -19,6 +21,7 @@ English | [中文](CHANGELOG.md)
 ### Fixed
 
 - After creating a new script, returning to the list required scrolling up manually to find it: the list now auto-scrolls to the top when a new entry is inserted
+- The system back button in the editor exited the app instead of returning to the list: a BackHandler now returns to the list
 
 ## v1.1 (2026-12-10)
 

@@ -40,6 +40,10 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarDuration
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Tab
 import androidx.compose.material3.TabRow
 import androidx.compose.material3.Text
@@ -110,6 +114,7 @@ fun ScriptListScreen(
     val scripts by viewModel.scripts.collectAsState()
     val dateFormat = rememberDateFormatter()
     val scope = androidx.compose.runtime.rememberCoroutineScope()
+    val context = LocalContext.current
     // 语速只在本屏收集一次：避免每张卡片各挂一个 DataStore Flow 收集器
     val speechRate = rememberSpeechRate()
 
@@ -138,8 +143,12 @@ fun ScriptListScreen(
         }
     }
 
+    // 删除撤销：Snackbar 提示被删稿件，点「撤销」按原实体恢复入库
+    val snackbarHostState = remember { SnackbarHostState() }
+
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
+        snackbarHost = { SnackbarHost(snackbarHostState) },
         topBar = {
             Column {
                 TopAppBar(
@@ -360,7 +369,19 @@ fun ScriptListScreen(
                             showCompletionDate = page == 1,
                             speechRate = speechRate,
                             onClick = { onOpenScript(script.id) },
-                            onDelete = { viewModel.delete(script.id) },
+                            onDelete = {
+                                scope.launch {
+                                    viewModel.delete(script.id)
+                                    val result = snackbarHostState.showSnackbar(
+                                        message = context.getString(R.string.deleted_snackbar, script.title),
+                                        actionLabel = context.getString(R.string.undo),
+                                        duration = SnackbarDuration.Short
+                                    )
+                                    if (result == SnackbarResult.ActionPerformed) {
+                                        viewModel.restore(script)
+                                    }
+                                }
+                            },
                             onTeleprompt = { onTeleprompt(script) },
                             onMarkCompleted = { viewModel.markCompleted(script.id) },
                             onClearCompleted = { viewModel.clearCompleted(script.id) }

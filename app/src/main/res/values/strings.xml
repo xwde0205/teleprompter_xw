@@ -48,6 +48,8 @@
     <string name="dialog_mark_completed_confirm">标记完成</string>
     <string name="completed_date_prefix">完成于 %1$s</string>
     <string name="sort_menu_desc">排序</string>
+    <string name="deleted_snackbar">已删除《%1$s》</string>
+    <string name="undo">撤销</string>
     <string name="clipboard_import_title">检测到剪贴板口播稿</string>
     <string name="import_confirm">直接导入</string>
     <string name="import_edit">导入并编辑</string>

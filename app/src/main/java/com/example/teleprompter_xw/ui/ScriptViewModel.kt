@@ -26,32 +26,39 @@ class ScriptViewModel(app: Application) : AndroidViewModel(app) {
         return firstLine.take(20).ifBlank { getApplication<Application>().getString(R.string.untitled) }
     }
 
-    fun save(id: Long?, title: String, content: String, onDone: () -> Unit) {
-        viewModelScope.launch {
-            val now = System.currentTimeMillis()
-            if (id == null) {
-                dao.upsert(
-                    ScriptEntity(
-                        title = title.ifBlank { deriveTitle(content) },
-                        content = content,
-                        createdAt = now,
-                        updatedAt = now
-                    )
+    /** 保存（手动保存按钮）：完成后回调稿件 id */
+    fun save(id: Long?, title: String, content: String, onDone: (Long) -> Unit) {
+        viewModelScope.launch { onDone(saveDraft(id, title, content)) }
+    }
+
+    /**
+     * 保存并返回稿件 id（自动保存草稿用，挂起函数）。
+     * 标题留空时取正文首行；改稿自动重置完成标记（仅改标题不重置）。
+     */
+    suspend fun saveDraft(id: Long?, title: String, content: String): Long {
+        val now = System.currentTimeMillis()
+        return if (id == null) {
+            dao.upsert(
+                ScriptEntity(
+                    title = title.ifBlank { deriveTitle(content) },
+                    content = content,
+                    createdAt = now,
+                    updatedAt = now
                 )
-            } else {
-                val existing = dao.getById(id) ?: return@launch
-                // 改稿自动重置完成标记：文稿内容变了，之前的「已完成」作废（仅改标题不重置）
-                val contentChanged = existing.content != content
-                dao.upsert(
-                    existing.copy(
-                        title = title.ifBlank { deriveTitle(content) },
-                        content = content,
-                        updatedAt = now,
-                        completedAt = if (contentChanged) 0L else existing.completedAt
-                    )
+            )
+        } else {
+            val existing = dao.getById(id) ?: return id
+            // 改稿自动重置完成标记：文稿内容变了，之前的「已完成」作废（仅改标题不重置）
+            val contentChanged = existing.content != content
+            dao.upsert(
+                existing.copy(
+                    title = title.ifBlank { deriveTitle(content) },
+                    content = content,
+                    updatedAt = now,
+                    completedAt = if (contentChanged) 0L else existing.completedAt
                 )
-            }
-            onDone()
+            )
+            id
         }
     }
 
@@ -92,6 +99,11 @@ class ScriptViewModel(app: Application) : AndroidViewModel(app) {
 
     fun delete(id: Long) {
         viewModelScope.launch { dao.deleteById(id) }
+    }
+
+    /** 撤销删除：按原实体（含原 id/时间戳/完成标记）重新入库 */
+    fun restore(script: ScriptEntity) {
+        viewModelScope.launch { dao.upsert(script) }
     }
 
     /** 取消完整滚动完成标记（completedAt 置 0） */
