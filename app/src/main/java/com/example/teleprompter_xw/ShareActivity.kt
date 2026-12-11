@@ -96,12 +96,13 @@ class ShareActivity : ComponentActivity() {
 }
 
 @Composable
-private fun ShareImportSheet(
+internal fun ShareImportSheet(
     title: String,
     contentPreview: String,
     onImport: () -> Unit,
     onImportAndEdit: () -> Unit,
-    onCancel: () -> Unit
+    onCancel: () -> Unit,
+    sheetTitleRes: Int = R.string.share_import_title
 ) {
     Box(
         modifier = Modifier
@@ -121,7 +122,7 @@ private fun ShareImportSheet(
         ) {
             Column(modifier = Modifier.padding(20.dp)) {
                 Text(
-                    text = stringResource(R.string.share_import_title),
+                    text = stringResource(sheetTitleRes),
                     style = MaterialTheme.typography.titleMedium,
                     color = MaterialTheme.colorScheme.onSurface
                 )

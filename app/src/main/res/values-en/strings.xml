@@ -49,6 +49,7 @@
     <string name="completed_date_prefix">Completed %1$s</string>
     <string name="sort_menu_desc">Sort</string>
     <string name="share_import_title">Import Script</string>
+    <string name="clipboard_import_title">Clipboard script detected</string>
     <string name="share_import_confirm">Import</string>
     <string name="share_import_edit">Import &amp; Edit</string>
     <string name="share_import_cancel">Cancel</string>
