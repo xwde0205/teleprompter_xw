@@ -22,9 +22,9 @@ import kotlin.math.roundToInt
 /**
  * 提词器设置核心内容视图（App 内设置页与悬浮窗设置面板共用同一份实现）。
  *
- * 包含「显示排版」与「滚动控制」两页：
- * - 第 1 页：字号/行距/背景不透明度/读行位置滑杆 + 文字颜色 + 加粗/居中/边缘渐变/水平镜像开关
- * - 第 2 页：口播语速/开始倒计时/滚动速度滑杆 + 速度实时预览 + 蓝牙遥控开关
+ * 包含「滚动控制」与「显示排版」两页（滚动控制在前）：
+ * - 第 1 页：口播语速/开始倒计时/滚动速度滑杆 + 速度实时预览 + 蓝牙遥控开关
+ * - 第 2 页：字号/行距/背景不透明度/读行位置滑杆 + 文字颜色 + 加粗/居中/边缘渐变/水平镜像开关
  */
 class OverlaySettingsContentView(
     context: Context,
@@ -140,10 +140,10 @@ class OverlaySettingsContentView(
                 setPadding(0, (7 * density).toInt(), 0, (7 * density).toInt())
                 setOnClickListener { if (activeTab != index) selectTab(index, notify = true) }
             }
-            tabDisplayBtn = tabView(R.string.settings_tab_display, 0)
-            tabControlBtn = tabView(R.string.settings_tab_control, 1)
-            addView(tabDisplayBtn, LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+            tabControlBtn = tabView(R.string.settings_tab_control, 0)
+            tabDisplayBtn = tabView(R.string.settings_tab_display, 1)
             addView(tabControlBtn, LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+            addView(tabDisplayBtn, LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
         }
     }
 
@@ -161,11 +161,12 @@ class OverlaySettingsContentView(
 
     private fun selectTab(index: Int, notify: Boolean) {
         activeTab = index
-        displayPage.visibility = if (index == 0) View.VISIBLE else View.GONE
-        controlPage.visibility = if (index == 1) View.VISIBLE else View.GONE
-        if (index == 0) speedPreview.visibility = View.GONE
-        styleTab(tabDisplayBtn, index == 0)
-        styleTab(tabControlBtn, index == 1)
+        // 页签顺序：0 = 滚动控制，1 = 显示排版（速度预览挂在控制页，切走时隐藏）
+        controlPage.visibility = if (index == 0) View.VISIBLE else View.GONE
+        displayPage.visibility = if (index == 1) View.VISIBLE else View.GONE
+        if (index == 1) speedPreview.visibility = View.GONE
+        styleTab(tabControlBtn, index == 0)
+        styleTab(tabDisplayBtn, index == 1)
         if (notify) onTabChanged?.invoke(index)
     }
 
