@@ -311,6 +311,7 @@ class TeleprompterOverlayService : Service() {
                 ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f
             )
             onFinished = {
+                remoteController.setPlaying(false)
                 clearProgress()
                 showControlBar(true)
                 startButton?.visibility = View.VISIBLE
@@ -702,6 +703,7 @@ class TeleprompterOverlayService : Service() {
         if (seconds <= 0) {
             // 0 秒：不倒计时，直接开始滚动
             teleprompterView.play()
+            remoteController.setPlaying(true)
             return
         }
         countdownJob = serviceScope.launch {
@@ -712,6 +714,7 @@ class TeleprompterOverlayService : Service() {
             }
             countdownText?.visibility = View.GONE
             teleprompterView.play()
+            remoteController.setPlaying(true)
         }
     }
 
@@ -719,6 +722,7 @@ class TeleprompterOverlayService : Service() {
     private fun onContentTap() {
         if (teleprompterView.isRunning) {
             teleprompterView.pause()
+            remoteController.setPlaying(false)
             showControlBar(true)
             startButton?.visibility = View.VISIBLE
         }
@@ -1356,6 +1360,7 @@ class TeleprompterOverlayService : Service() {
         if (bubbleController.isShowing) return
         if (teleprompterView.isRunning) {
             teleprompterView.pause()
+            remoteController.setPlaying(false)
         }
         // 最小化前落盘当前进度，保证断点续播不丢
         saveProgressNow()
@@ -1381,6 +1386,7 @@ class TeleprompterOverlayService : Service() {
         if (overlayView == null || bubbleController.isShowing) return
         if (teleprompterView.isRunning) {
             teleprompterView.pause()
+            remoteController.setPlaying(false)
             showControlBar(true)
             startButton?.visibility = View.VISIBLE
         } else {
@@ -1389,6 +1395,7 @@ class TeleprompterOverlayService : Service() {
             startButton?.visibility = View.GONE
             showControlBar(false)
             teleprompterView.play()
+            remoteController.setPlaying(true)
         }
     }
 
