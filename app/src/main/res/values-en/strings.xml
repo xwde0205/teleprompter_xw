@@ -49,6 +49,7 @@
     <string name="completed_date_prefix">Completed %1$s</string>
     <string name="sort_by_completion_time">Sort: completion time (new→old)</string>
     <string name="sort_by_created_time">Sort: created time (new→old)</string>
+    <string name="sort_by_updated_time">Sort: last edited (new→old)</string>
     <string name="label_text_color">Text color</string>
     <string name="label_text_bold">Bold text</string>
     <string name="speed_preview_sample">Hi everyone, welcome back. Today I want to talk about why we still feel anxious even when we are working hard. The answer may be simple: we keep chasing outward while forgetting to look inward. Follow this line of text for the next few seconds and find the pace that feels most comfortable to read along with.</string>

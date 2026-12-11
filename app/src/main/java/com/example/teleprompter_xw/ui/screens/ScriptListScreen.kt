@@ -115,15 +115,15 @@ fun ScriptListScreen(
     // 主页分两页：0 = 默认页（未完成稿件），1 = 完成页（完整滚动过的稿件，可切换排序）
     val pagerState = rememberPagerState(pageCount = { 2 })
     val pendingScripts = scripts.filter { it.completedAt == 0L }
-    // 完成页排序开关：true = 按完成时间倒序（默认），false = 按创建时间倒序
-    var completedSortByCompletionTime by androidx.compose.runtime.saveable.rememberSaveable {
-        androidx.compose.runtime.mutableStateOf(true)
+    // 完成页排序：0 = 完成时间（默认），1 = 创建时间，2 = 修改时间；均为新→旧，点击循环切换
+    var completedSortMode by androidx.compose.runtime.saveable.rememberSaveable {
+        androidx.compose.runtime.mutableStateOf(0)
     }
     val completedScripts = scripts.filter { it.completedAt > 0L }.let { completed ->
-        if (completedSortByCompletionTime) {
-            completed.sortedByDescending { s -> s.completedAt }
-        } else {
-            completed.sortedByDescending { s -> s.createdAt }
+        when (completedSortMode) {
+            1 -> completed.sortedByDescending { s -> s.createdAt }
+            2 -> completed.sortedByDescending { s -> s.updatedAt }
+            else -> completed.sortedByDescending { s -> s.completedAt }
         }
     }
 
@@ -273,11 +273,11 @@ fun ScriptListScreen(
                     ),
                     verticalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
-                    // 完成页顶部排序切换：完成时间 ⇄ 创建时间（均为新→旧）
+                    // 完成页顶部排序切换：完成时间 ⇄ 创建时间 ⇄ 修改时间（均为新→旧）
                     if (page == 1 && list.isNotEmpty()) {
                         item(key = "sort_header") {
                             androidx.compose.material3.TextButton(
-                                onClick = { completedSortByCompletionTime = !completedSortByCompletionTime },
+                                onClick = { completedSortMode = (completedSortMode + 1) % 3 },
                                 modifier = Modifier.fillMaxWidth(),
                                 contentPadding = androidx.compose.foundation.layout.PaddingValues(
                                     horizontal = 4.dp, vertical = 0.dp
@@ -285,8 +285,11 @@ fun ScriptListScreen(
                             ) {
                                 Text(
                                     text = stringResource(
-                                        if (completedSortByCompletionTime) R.string.sort_by_completion_time
-                                        else R.string.sort_by_created_time
+                                        when (completedSortMode) {
+                                            1 -> R.string.sort_by_created_time
+                                            2 -> R.string.sort_by_updated_time
+                                            else -> R.string.sort_by_completion_time
+                                        }
                                     ),
                                     style = MaterialTheme.typography.labelMedium,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
