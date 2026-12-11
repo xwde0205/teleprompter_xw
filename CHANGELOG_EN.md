@@ -8,7 +8,7 @@ English | [中文](CHANGELOG.md)
 
 - **Manual completion marking**: long-press a script item and confirm to mark it as completed (moves to the "Completed" tab); long-press a completed item to remove the mark
 - The "Completed" tab is sorted by completion time (newest first), and cards show the completion time (the default tab still shows the edit time)
-- The "Completed" tab supports switching the sort order: completion time / created time (both newest first)
+- The "Completed" tab supports switching the sort order: completion time / created time / last edited (both newest first)
 
 ### Changed
 
