@@ -160,4 +160,8 @@
     <string name="remote_key_service_desc">When enabled, a Bluetooth remote or the volume keys also control the floating teleprompter while it is visible and the "Bluetooth remote" switch is on: Vol+ = play/pause, Vol− = back to start. Keys are observed, not consumed — they still reach the foreground app, so when the overlay sits on top of the system camera, the remote starts recording and the teleprompter starts scrolling at the same time. Volume behaves normally at all other times.</string>
     <string name="remote_accessibility_needed_toast">Volume-key remote needs Accessibility permission — enable "Buji Teleprompter" in Accessibility settings</string>
     <string name="remote_accessibility_on_toast">Volume-key remote ready: Vol+ syncs play/pause, Vol− = back to start</string>
+
+    <!-- Camera recording auto-sync (fallback) -->
+    <string name="camera_recording_started_toast">Camera recording detected — teleprompter started</string>
+    <string name="camera_recording_stopped_toast">Camera recording ended — teleprompter paused</string>
 </resources>

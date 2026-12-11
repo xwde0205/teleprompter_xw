@@ -13,7 +13,10 @@ import android.util.Log
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
 import android.graphics.drawable.StateListDrawable
+import android.hardware.camera2.CameraManager
 import android.hardware.display.DisplayManager
+import android.media.AudioManager
+import android.media.AudioRecordingConfiguration
 import android.os.Build
 import android.os.Handler
 import android.os.IBinder
@@ -193,6 +196,8 @@ class TeleprompterOverlayService : Service() {
                 resetOverlayToStart()
             }
         }
+        // 相机录像同步兜底：检测到系统相机开始/结束录像时联动提词器
+        registerCameraRecordingWatchers()
         createNotificationChannel()
         startForegroundWithType()
         // 监听配置变化，实时应用到悬浮窗
@@ -1402,17 +1407,102 @@ class TeleprompterOverlayService : Service() {
     private fun toggleOverlayPlayback() {
         if (overlayView == null || bubbleController.isShowing) return
         if (teleprompterView.isRunning) {
-            teleprompterView.pause()
-            remoteController.setPlaying(false)
-            showControlBar(true)
-            startButton?.visibility = View.VISIBLE
+            pauseOverlayPlayback()
         } else {
-            countdownJob?.cancel()
-            countdownText?.visibility = View.GONE
-            startButton?.visibility = View.GONE
-            showControlBar(false)
-            teleprompterView.play()
-            remoteController.setPlaying(true)
+            startOverlayPlayback()
+        }
+    }
+
+    /** 开始滚动（无倒计时），遥控与相机录像同步共用 */
+    private fun startOverlayPlayback() {
+        countdownJob?.cancel()
+        countdownText?.visibility = View.GONE
+        startButton?.visibility = View.GONE
+        showControlBar(false)
+        teleprompterView.play()
+        remoteController.setPlaying(true)
+    }
+
+    /** 暂停滚动并呼出工具栏，遥控与相机录像同步共用 */
+    private fun pauseOverlayPlayback() {
+        teleprompterView.pause()
+        remoteController.setPlaying(false)
+        showControlBar(true)
+        startButton?.visibility = View.VISIBLE
+    }
+
+    // ---------- 相机录像同步（蓝牙音量键失灵时的兜底） ----------
+
+    // 判定逻辑：相机被占用（预览/录像都算）+ 麦克风在录音 = 正在录视频。
+    // 两个信号都是公开 API，无需特殊权限；仅在「蓝牙遥控」开关开启且悬浮窗可见时联动。
+    private val cameraManager by lazy { getSystemService(CAMERA_SERVICE) as CameraManager }
+    private val audioManager by lazy { getSystemService(AUDIO_SERVICE) as AudioManager }
+    private val mainHandler by lazy { Handler(Looper.getMainLooper()) }
+    private var cameraBusyCount = 0
+    private var micRecordingActive = false
+    private var lastCameraRecording = false
+
+    private val cameraAvailabilityCallback = object : CameraManager.AvailabilityCallback() {
+        override fun onCameraAvailable(cameraId: String) {
+            cameraBusyCount = (cameraBusyCount - 1).coerceAtLeast(0)
+            syncCameraRecording()
+        }
+
+        override fun onCameraUnavailable(cameraId: String) {
+            cameraBusyCount++
+            syncCameraRecording()
+        }
+    }
+
+    private val audioRecordingCallback = object : AudioManager.AudioRecordingCallback() {
+        override fun onRecordingConfigChanged(configs: MutableList<AudioRecordingConfiguration>) {
+            micRecordingActive = configs.isNotEmpty()
+            syncCameraRecording()
+        }
+    }
+
+    /** 注册相机占用与全局录音监听（onCreate 调用一次） */
+    private fun registerCameraRecordingWatchers() {
+        try {
+            cameraManager.registerAvailabilityCallback(cameraAvailabilityCallback, mainHandler)
+        } catch (e: Exception) {
+            Log.w(TAG, "registerAvailabilityCallback failed", e)
+        }
+        try {
+            audioManager.registerAudioRecordingCallback(audioRecordingCallback, mainHandler)
+        } catch (e: Exception) {
+            Log.w(TAG, "registerAudioRecordingCallback failed", e)
+        }
+    }
+
+    private fun unregisterCameraRecordingWatchers() {
+        try {
+            cameraManager.unregisterAvailabilityCallback(cameraAvailabilityCallback)
+        } catch (_: Exception) {
+        }
+        try {
+            audioManager.unregisterAudioRecordingCallback(audioRecordingCallback)
+        } catch (_: Exception) {
+        }
+    }
+
+    /** 录像状态变化：开始录像→自动开始提词（仅未在滚动时）；结束录像→自动暂停 */
+    private fun syncCameraRecording() {
+        val recording = cameraBusyCount > 0 && micRecordingActive
+        if (recording == lastCameraRecording) return
+        lastCameraRecording = recording
+        // 仅在悬浮窗完整可见 + 蓝牙遥控开关开启时联动（遥控关了说明用户不需要自动同步）
+        if (overlayView == null || bubbleController.isShowing || !latestConfig.remoteControlEnabled) return
+        if (recording) {
+            if (!teleprompterView.isRunning) {
+                startOverlayPlayback()
+                Toast.makeText(this, R.string.camera_recording_started_toast, Toast.LENGTH_SHORT).show()
+            }
+        } else {
+            if (teleprompterView.isRunning) {
+                pauseOverlayPlayback()
+                Toast.makeText(this, R.string.camera_recording_stopped_toast, Toast.LENGTH_SHORT).show()
+            }
         }
     }
 
@@ -1474,6 +1564,7 @@ class TeleprompterOverlayService : Service() {
         remoteController.release()
         RemoteKeyAccessibilityService.captureEnabled = false
         RemoteKeyAccessibilityService.onVolumeKey = null
+        unregisterCameraRecordingWatchers()
         overlayView?.let { windowManager.removeView(it) }
         overlayView = null
         rotateBox = null
