@@ -37,7 +37,6 @@ class MainActivity : ComponentActivity() {
 
     companion object {
         const val EXTRA_OPEN_SETTINGS = "extra_open_settings"
-        const val EXTRA_OPEN_SCRIPT = "extra_open_script"
 
         /** 上一次弹过导入提示的剪贴板文本：同一内容不反复弹 */
         private var lastClipboardPrompt: String? = null
@@ -63,13 +62,7 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         val openSettings = intent?.getBooleanExtra(EXTRA_OPEN_SETTINGS, false) == true
-        val openScriptId = intent?.getLongExtra(EXTRA_OPEN_SCRIPT, -1L)?.takeIf { it > 0 }
-        // 分享导入「导入并编辑」直达编辑页；其次设置页；否则主页
-        val initialScreen = when {
-            openScriptId != null -> Screen.Editor(openScriptId)
-            openSettings -> Screen.Settings
-            else -> Screen.List
-        }
+        val initialScreen = if (openSettings) Screen.Settings else Screen.List
         setContent {
             Teleprompter_xwTheme {
                 TeleprompterApp(
@@ -165,26 +158,25 @@ private fun TeleprompterApp(
                 onBack = { screen = Screen.List }
             )
         }
-        // 剪贴板快捷导入：复用分享导入弹层（微信里复制后切回 App 即弹）
+        // 剪贴板快捷导入：微信里复制后切回 App 即弹
         if (clipboardText != null) {
-            val title = viewModel.previewImportTitle(null, clipboardText)
-            ShareImportSheet(
+            val title = viewModel.previewImportTitle(clipboardText)
+            ImportSheet(
                 title = title,
                 contentPreview = clipboardText.lines().take(8).joinToString("\n"),
-                sheetTitleRes = R.string.clipboard_import_title,
                 onImport = {
-                    viewModel.importSharedText(clipboardText, null) { _, existed ->
+                    viewModel.importClipboardText(clipboardText) { _, existed ->
                         Toast.makeText(
                             context,
-                            if (existed) context.getString(R.string.share_import_duplicate_toast)
-                            else context.getString(R.string.share_imported_toast, title),
+                            if (existed) context.getString(R.string.import_duplicate_toast)
+                            else context.getString(R.string.imported_toast, title),
                             Toast.LENGTH_SHORT
                         ).show()
                         onClipboardDismiss()
                     }
                 },
                 onImportAndEdit = {
-                    viewModel.importSharedText(clipboardText, null) { id, _ ->
+                    viewModel.importClipboardText(clipboardText) { id, _ ->
                         screen = Screen.Editor(id)
                         onClipboardDismiss()
                     }

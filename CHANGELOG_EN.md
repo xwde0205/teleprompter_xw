@@ -6,8 +6,7 @@ English | [中文](CHANGELOG.md)
 
 ### Added
 
-- **Share-to-import (WeChat etc.)**: share a script from WeChat or any app to Untethered Teleprompter and import it from a preview sheet; the title comes from the share subject or the first line of the text, identical content is de-duplicated (with an "already in library" toast), with "Import" and "Import & Edit" actions
-- **Clipboard quick import**: copy a script in WeChat, switch back to the app and the same import sheet pops up automatically (clipboard is only checked after actually leaving the app; the same content won't prompt twice)
+- **Clipboard quick import**: copy a script in WeChat, switch back to the app and a bottom import sheet pops up automatically (title from the first line, content preview, duplicate content won't be imported twice), with "Import" and "Import & Edit" actions
 - **Manual completion marking**: long-press a script item and confirm to mark it as completed (moves to the "Completed" tab); long-press a completed item to remove the mark
 - The "Completed" tab is sorted by completion time (newest first), and cards show the completion time (the default tab still shows the edit time)
 - The "Completed" tab supports switching the sort order: completion time / created time / last edited (both newest first)

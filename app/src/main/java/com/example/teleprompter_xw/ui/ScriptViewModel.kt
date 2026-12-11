@@ -60,15 +60,14 @@ class ScriptViewModel(app: Application) : AndroidViewModel(app) {
         viewModelScope.launch { dao.markCompleted(id, System.currentTimeMillis()) }
     }
 
-    /** 微信等外部分享导入时的标题预览：分享标题优先，否则取正文首行 */
-    fun previewImportTitle(subject: String?, text: String): String =
-        subject?.trim()?.takeUnless { it.isEmpty() } ?: deriveTitle(text)
+    /** 剪贴板导入时的标题预览：取正文首行（最多 20 字） */
+    fun previewImportTitle(text: String): String = deriveTitle(text)
 
     /**
-     * 外部分享导入：内容去空白比对去重，完全相同则不重复建（返回已有条目 id + existed=true）。
-     * 新条目直接入库，标题取分享标题或正文首行，落在「稿件」页签顶部。
+     * 剪贴板导入：内容去空白比对去重，完全相同则不重复建（返回已有条目 id + existed=true）。
+     * 新条目直接入库，标题取正文首行，落在「稿件」页签顶部。
      */
-    fun importSharedText(text: String, subject: String?, onResult: (id: Long, alreadyExists: Boolean) -> Unit) {
+    fun importClipboardText(text: String, onResult: (id: Long, alreadyExists: Boolean) -> Unit) {
         viewModelScope.launch {
             val normalized = text.filterNot { it.isWhitespace() }
             val existing = dao.getAll().firstOrNull {
@@ -81,7 +80,7 @@ class ScriptViewModel(app: Application) : AndroidViewModel(app) {
             val now = System.currentTimeMillis()
             val id = dao.upsert(
                 ScriptEntity(
-                    title = previewImportTitle(subject, text),
+                    title = previewImportTitle(text),
                     content = text.trim(),
                     createdAt = now,
                     updatedAt = now
