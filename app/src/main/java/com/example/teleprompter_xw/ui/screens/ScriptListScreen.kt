@@ -308,6 +308,18 @@ fun ScriptListScreen(
                 .padding(innerPadding)
         ) { page ->
             val list = if (page == 0) pendingScripts else completedScripts
+            val listState = androidx.compose.foundation.lazy.rememberLazyListState()
+            var prevTopId by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf<Long?>(null) }
+            // 新条目插入顶部时自动滚回顶部：新建台词/剪贴板导入后不用再手动下拉找新稿
+            androidx.compose.runtime.LaunchedEffect(list.firstOrNull()?.id) {
+                val topId = list.firstOrNull()?.id
+                if (topId != null && prevTopId != null && topId > prevTopId!! &&
+                    listState.firstVisibleItemIndex > 0
+                ) {
+                    listState.animateScrollToItem(0)
+                }
+                prevTopId = topId
+            }
             if (list.isEmpty()) {
                 Column(
                     modifier = Modifier.fillMaxSize(),
@@ -330,6 +342,7 @@ fun ScriptListScreen(
                 }
             } else {
                 LazyColumn(
+                    state = listState,
                     modifier = Modifier.fillMaxSize(),
                     contentPadding = androidx.compose.foundation.layout.PaddingValues(
                         start = 16.dp, end = 16.dp, top = 8.dp, bottom = 96.dp

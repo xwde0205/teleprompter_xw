@@ -16,6 +16,10 @@ English | [中文](CHANGELOG.md)
 
 - Editing a script's content now clears its completion mark automatically (title-only changes are unaffected)
 
+### Fixed
+
+- After creating a new script, returning to the list required scrolling up manually to find it: the list now auto-scrolls to the top when a new entry is inserted
+
 ## v1.1 (2026-12-10)
 
 ### Added
