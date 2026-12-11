@@ -114,7 +114,17 @@ fun ScriptListScreen(
 
     // 主页分两页：0 = 默认页（未完成稿件），1 = 完成页（完整滚动过的稿件，可切换排序）
     val pagerState = rememberPagerState(pageCount = { 2 })
-    val pendingScripts = scripts.filter { it.completedAt == 0L }
+    // 默认页排序：0 = 创建时间（默认），1 = 修改时间；均为新→旧，点击循环切换
+    var pendingSortMode by androidx.compose.runtime.saveable.rememberSaveable {
+        androidx.compose.runtime.mutableStateOf(0)
+    }
+    val pendingScripts = scripts.filter { it.completedAt == 0L }.let { pending ->
+        if (pendingSortMode == 0) {
+            pending.sortedByDescending { s -> s.createdAt }
+        } else {
+            pending.sortedByDescending { s -> s.updatedAt }
+        }
+    }
     // 完成页排序：0 = 完成时间（默认），1 = 创建时间，2 = 修改时间；均为新→旧，点击循环切换
     var completedSortMode by androidx.compose.runtime.saveable.rememberSaveable {
         androidx.compose.runtime.mutableStateOf(0)
@@ -274,23 +284,35 @@ fun ScriptListScreen(
                     verticalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
                     // 完成页顶部排序切换：完成时间 ⇄ 创建时间 ⇄ 修改时间（均为新→旧）
-                    if (page == 1 && list.isNotEmpty()) {
+                    // 默认页顶部排序切换：创建时间 ⇄ 修改时间（均为新→旧）
+                    val sortHeaderLabelRes = when (page) {
+                        0 -> if (pendingSortMode == 0) R.string.sort_by_created_time else R.string.sort_by_updated_time
+                        else -> when (completedSortMode) {
+                            1 -> R.string.sort_by_created_time
+                            2 -> R.string.sort_by_updated_time
+                            else -> R.string.sort_by_completion_time
+                        }
+                    }
+                    val showSortHeader = when (page) {
+                        0 -> list.isNotEmpty()
+                        else -> list.isNotEmpty()
+                    }
+                    if (showSortHeader) {
                         item(key = "sort_header") {
                             androidx.compose.material3.TextButton(
-                                onClick = { completedSortMode = (completedSortMode + 1) % 3 },
+                                onClick = {
+                                    when (page) {
+                                        0 -> pendingSortMode = (pendingSortMode + 1) % 2
+                                        else -> completedSortMode = (completedSortMode + 1) % 3
+                                    }
+                                },
                                 modifier = Modifier.fillMaxWidth(),
                                 contentPadding = androidx.compose.foundation.layout.PaddingValues(
                                     horizontal = 4.dp, vertical = 0.dp
                                 )
                             ) {
                                 Text(
-                                    text = stringResource(
-                                        when (completedSortMode) {
-                                            1 -> R.string.sort_by_created_time
-                                            2 -> R.string.sort_by_updated_time
-                                            else -> R.string.sort_by_completion_time
-                                        }
-                                    ),
+                                    text = stringResource(sortHeaderLabelRes),
                                     style = MaterialTheme.typography.labelMedium,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
