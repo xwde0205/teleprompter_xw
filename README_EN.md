@@ -37,6 +37,14 @@ Grab the latest APK from [Releases](https://github.com/xwde0205/teleprompter_xw/
 - **Multilingual**: UI in Chinese and English — follow the system language or switch in-app
 - **Light & dark themes**: studio dark / daylight light, switching with the system
 
+## Screenshots
+
+| Home · Script list | Editor | Floating teleprompter |
+|:---:|:---:|:---:|
+| ![Home](screenshots/home_list.png) | ![Editor](screenshots/editor.png) | ![Overlay](screenshots/overlay.png) |
+| **Overlay on camera (scrolling)** | **Floating bubble** | **Overlay settings panel** |
+| ![On camera](screenshots/overlay_on_camera.png) | ![Bubble](screenshots/floating_bubble.png) | ![Settings](screenshots/overlay_settings.png) |
+
 ## Tech Stack
 
 Kotlin + Jetpack Compose (Material 3) · Room · DataStore · WindowManager overlay (`SYSTEM_ALERT_WINDOW`) · minSdk 26 / targetSdk 37

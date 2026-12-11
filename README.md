@@ -37,6 +37,14 @@
 - **多语言**：界面支持中文和英文，可跟随系统或在应用内切换
 - **明暗双主题**：影棚暗色 / 日光亮色，跟随系统切换
 
+## 截图
+
+| 主页 · 稿件列表 | 编辑器 | 悬浮提词窗 |
+|:---:|:---:|:---:|
+| ![主页](screenshots/home_list.png) | ![编辑器](screenshots/editor.png) | ![悬浮窗](screenshots/overlay.png) |
+| **悬浮窗叠加相机（滚动中）** | **悬浮球** | **悬浮窗设置面板** |
+| ![叠加相机](screenshots/overlay_on_camera.png) | ![悬浮球](screenshots/floating_bubble.png) | ![设置](screenshots/overlay_settings.png) |
+
 ## 技术栈
 
 Kotlin + Jetpack Compose（Material 3）· Room · DataStore · WindowManager 悬浮窗（`SYSTEM_ALERT_WINDOW`）· minSdk 26 / targetSdk 37
