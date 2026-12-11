@@ -136,7 +136,7 @@
     <string name="label_mirror_horizontal">水平镜像（提词架模式）</string>
     <string name="label_text_centered">文本居中对齐</string>
     <string name="label_edge_fade">上下边缘渐变聚焦</string>
-    <string name="label_remote_control">蓝牙遥控 / 音量键启停</string>
+    <string name="label_remote_control">蓝牙遥控 · 跟随相机录像</string>
     <string name="minimize_overlay">收起为悬浮球</string>
     <string name="restore_overlay">展开提词窗</string>
     <string name="bubble_badge">词</string>
@@ -156,12 +156,7 @@
     <string name="md_format_section_desc">导出的备份按 Markdown 结构组织，直接可读：文件开头是 YAML 区（导出时间、篇数），分组为 “## 分组名” 章节（未分组稿件收在 “## 未分组” 下），稿件标题为 “### 标题”，正文紧随标题之后；标题下一行的 HTML 注释记录创建/修改/完成时间（渲染时不可见）。导入时按同样结构还原（含分组），纯 .md 文稿（没有 “### 标题”）则整篇导入为一篇，标题取文件名；稿件按内容去重，重复自动跳过。</string>
 
     <!-- 无障碍按键监听（蓝牙遥控音量键） -->
-    <string name="remote_key_service_summary">提词器音量键遥控（同步联动）</string>
-    <string name="remote_key_service_desc">开启后，蓝牙遥控/音量键在提词窗显示且「蓝牙遥控」开关打开时同步控制提词窗：音量+ 开始/暂停，音量− 回到开头。按键只观察不拦截，会照常传给当前应用——悬浮窗叠在系统相机上时，遥控「开始拍摄」的同时提词器同步开始滚动；其余时候音量调节完全正常。</string>
-    <string name="remote_accessibility_needed_toast">音量键遥控需要开启无障碍权限，请找到「不羁提词器」并开启</string>
-    <string name="remote_accessibility_on_toast">音量键遥控已就绪：音量+ 同步开始/暂停，音量− 回到开头</string>
-
-    <!-- 相机录像自动同步（兜底） -->
+    <!-- 相机录像自动同步 -->
     <string name="camera_recording_started_toast">检测到相机开始录像，提词器已同步开始</string>
     <string name="camera_recording_stopped_toast">相机录像结束，提词器已同步暂停</string>
 </resources>

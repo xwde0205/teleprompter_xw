@@ -1,14 +1,12 @@
 package com.example.teleprompter_xw.ui
 
 import android.content.Context
-import android.content.Intent
 import android.content.res.ColorStateList
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
 import android.graphics.drawable.StateListDrawable
 import android.os.Handler
 import android.os.Looper
-import android.provider.Settings
 import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
@@ -16,10 +14,8 @@ import android.widget.FrameLayout
 import android.widget.LinearLayout
 import android.widget.Switch
 import android.widget.TextView
-import android.widget.Toast
 import com.example.teleprompter_xw.R
 import com.example.teleprompter_xw.data.OverlayConfig
-import com.example.teleprompter_xw.overlay.RemoteKeyAccessibilityService
 import kotlin.math.roundToInt
 
 /**
@@ -237,18 +233,6 @@ class OverlaySettingsContentView(
                 }
             )
             addSwitchRow(this, R.string.label_remote_control, { it.remoteControlEnabled }) { checked ->
-                if (checked) {
-                    if (!RemoteKeyAccessibilityService.isAccessibilityEnabled(context)) {
-                        // 音量键型遥控依赖无障碍按键监听（部分机型不把音量键转发给后台 MediaSession）
-                        Toast.makeText(context, R.string.remote_accessibility_needed_toast, Toast.LENGTH_LONG).show()
-                        context.startActivity(
-                            Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)
-                                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                        )
-                    } else if (RemoteKeyAccessibilityService.isConnected()) {
-                        Toast.makeText(context, R.string.remote_accessibility_on_toast, Toast.LENGTH_SHORT).show()
-                    }
-                }
                 onConfigChange { it.copy(remoteControlEnabled = checked) }
             }
         }

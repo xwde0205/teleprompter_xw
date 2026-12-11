@@ -23,7 +23,6 @@ import android.os.IBinder
 import android.os.Looper
 import android.view.Display
 import android.view.Gravity
-import android.view.KeyEvent
 import android.view.MotionEvent
 import android.view.Surface
 import android.view.View
@@ -146,8 +145,6 @@ class TeleprompterOverlayService : Service() {
 
     /** 最小化贴边悬浮球控制器 */
     private lateinit var bubbleController: FloatingBubbleController
-    /** 蓝牙遥控 / 音量键 / 媒体键控制器 */
-    private lateinit var remoteController: OverlayRemoteController
     private var configLoaded = false
 
     private val serviceScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
@@ -178,25 +175,7 @@ class TeleprompterOverlayService : Service() {
         super.onCreate()
         windowManager = getSystemService(WINDOW_SERVICE) as WindowManager
         bubbleController = FloatingBubbleController(this, windowManager) { restoreFromBubble() }
-        remoteController = OverlayRemoteController(
-            context = this,
-            onTogglePlayback = { toggleOverlayPlayback() },
-            onAdjustSpeed = { delta ->
-                val next = (latestConfig.defaultSpeed + delta).coerceIn(0f, 200f)
-                teleprompterView.setSpeed(next)
-                saveConfigDebounced { it.copy(defaultSpeed = next) }
-            },
-            onResetToStart = { resetOverlayToStart() }
-        )
-        // 无障碍音量键监听：音量+ 开始/暂停，音量− 回到开头（与 MediaSession 音量路径同一映射）
-        RemoteKeyAccessibilityService.onVolumeKey = { keyCode ->
-            if (keyCode == KeyEvent.KEYCODE_VOLUME_UP) {
-                toggleOverlayPlayback()
-            } else {
-                resetOverlayToStart()
-            }
-        }
-        // 相机录像同步兜底：检测到系统相机开始/结束录像时联动提词器
+        // 相机录像同步：检测到系统相机开始/结束录像时联动提词器
         registerCameraRecordingWatchers()
         createNotificationChannel()
         startForegroundWithType()
@@ -320,7 +299,6 @@ class TeleprompterOverlayService : Service() {
                 ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f
             )
             onFinished = {
-                remoteController.setPlaying(false)
                 clearProgress()
                 showControlBar(true)
                 startButton?.visibility = View.VISIBLE
@@ -712,7 +690,6 @@ class TeleprompterOverlayService : Service() {
         if (seconds <= 0) {
             // 0 秒：不倒计时，直接开始滚动
             teleprompterView.play()
-            remoteController.setPlaying(true)
             return
         }
         countdownJob = serviceScope.launch {
@@ -723,17 +700,13 @@ class TeleprompterOverlayService : Service() {
             }
             countdownText?.visibility = View.GONE
             teleprompterView.play()
-            remoteController.setPlaying(true)
         }
     }
 
     /** 单击文本区：滚动中 → 暂停并呼出工具栏和大开始按钮 */
     private fun onContentTap() {
         if (teleprompterView.isRunning) {
-            teleprompterView.pause()
-            remoteController.setPlaying(false)
-            showControlBar(true)
-            startButton?.visibility = View.VISIBLE
+            pauseOverlayPlayback()
         }
     }
 
@@ -1352,10 +1325,6 @@ class TeleprompterOverlayService : Service() {
         teleprompterView.setTextCentered(config.textCentered)
         teleprompterView.setEdgeFade(config.edgeFade)
         teleprompterView.setSpeed(config.defaultSpeed)
-        remoteController.sync(config.remoteControlEnabled && overlayView != null)
-        // 无障碍音量键拦截仅在悬浮窗完整可见时生效（最小化成悬浮球后不拦截）
-        RemoteKeyAccessibilityService.captureEnabled =
-            config.remoteControlEnabled && overlayView != null && !bubbleController.isShowing
         val density = resources.displayMetrics.density
         val alpha = (config.backgroundOpacity.coerceIn(0f, 0.95f) * 255).toInt()
         container.background = GradientDrawable().apply {
@@ -1372,7 +1341,6 @@ class TeleprompterOverlayService : Service() {
         if (bubbleController.isShowing) return
         if (teleprompterView.isRunning) {
             teleprompterView.pause()
-            remoteController.setPlaying(false)
         }
         // 最小化前落盘当前进度，保证断点续播不丢
         saveProgressNow()
@@ -1381,13 +1349,11 @@ class TeleprompterOverlayService : Service() {
         closeRotationMenu()
         root.visibility = View.GONE
         bubbleController.show(overlayParams, palette)
-        RemoteKeyAccessibilityService.captureEnabled = false
     }
 
     private fun restoreFromBubble() {
         bubbleController.remove()
         overlayView?.visibility = View.VISIBLE
-        RemoteKeyAccessibilityService.captureEnabled = latestConfig.remoteControlEnabled
         if (!teleprompterView.isRunning) {
             startButton?.visibility = View.VISIBLE
             showControlBar(true)
@@ -1396,7 +1362,7 @@ class TeleprompterOverlayService : Service() {
 
     // ---------- 蓝牙遥控 / 音量键 / 媒体键控制 ----------
 
-    /** 回到开头（遥控音量− / 顶栏按钮共用） */
+    /** 回到开头（顶栏按钮） */
     private fun resetOverlayToStart() {
         teleprompterView.resetToStart()
         clearProgress()
@@ -1404,34 +1370,23 @@ class TeleprompterOverlayService : Service() {
         startButton?.visibility = View.VISIBLE
     }
 
-    private fun toggleOverlayPlayback() {
-        if (overlayView == null || bubbleController.isShowing) return
-        if (teleprompterView.isRunning) {
-            pauseOverlayPlayback()
-        } else {
-            startOverlayPlayback()
-        }
-    }
-
-    /** 开始滚动（无倒计时），遥控与相机录像同步共用 */
+    /** 开始滚动（无倒计时），相机录像同步与顶栏开始按钮共用 */
     private fun startOverlayPlayback() {
         countdownJob?.cancel()
         countdownText?.visibility = View.GONE
         startButton?.visibility = View.GONE
         showControlBar(false)
         teleprompterView.play()
-        remoteController.setPlaying(true)
     }
 
-    /** 暂停滚动并呼出工具栏，遥控与相机录像同步共用 */
+    /** 暂停滚动并呼出工具栏，相机录像同步与单击文本区共用 */
     private fun pauseOverlayPlayback() {
         teleprompterView.pause()
-        remoteController.setPlaying(false)
         showControlBar(true)
         startButton?.visibility = View.VISIBLE
     }
 
-    // ---------- 相机录像同步（蓝牙音量键失灵时的兜底） ----------
+    // ---------- 相机录像同步（蓝牙遥控：跟随系统相机开始/结束录像） ----------
 
     // 判定逻辑：相机被占用（预览/录像都算）+ 麦克风在录音 = 正在录视频。
     // 两个信号都是公开 API，无需特殊权限；仅在「蓝牙遥控」开关开启且悬浮窗可见时联动。
@@ -1561,9 +1516,6 @@ class TeleprompterOverlayService : Service() {
         closeScriptListPanel()
         closeRotationMenu()
         bubbleController.remove()
-        remoteController.release()
-        RemoteKeyAccessibilityService.captureEnabled = false
-        RemoteKeyAccessibilityService.onVolumeKey = null
         unregisterCameraRecordingWatchers()
         overlayView?.let { windowManager.removeView(it) }
         overlayView = null

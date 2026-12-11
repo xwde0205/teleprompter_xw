@@ -136,7 +136,7 @@
     <string name="label_mirror_horizontal">Horizontal Mirror (Teleprompter Rig)</string>
     <string name="label_text_centered">Center Text Alignment</string>
     <string name="label_edge_fade">Top/Bottom Edge Fade</string>
-    <string name="label_remote_control">Bluetooth / Volume Key Control</string>
+    <string name="label_remote_control">Bluetooth Remote · Follow Camera Recording</string>
     <string name="minimize_overlay">Minimize to Bubble</string>
     <string name="restore_overlay">Restore Prompter</string>
     <string name="bubble_badge">T</string>
@@ -156,12 +156,7 @@
     <string name="md_format_section_desc">Exports use readable Markdown structure: the file starts with a YAML block (export time and script count), groups are “## Group” sections (ungrouped scripts go under “## Ungrouped”), each script is a “### Title” heading followed by its content; an HTML comment on the next line records created/updated/completed times (invisible when rendered). Importing restores the same structure including groups; a plain .md script without “### Title” headings is imported as one script titled by its filename. Scripts are deduplicated by content and duplicates are skipped.</string>
 
     <!-- Accessibility key listener (Bluetooth remote volume keys) -->
-    <string name="remote_key_service_summary">Teleprompter volume-key remote (sync)</string>
-    <string name="remote_key_service_desc">When enabled, a Bluetooth remote or the volume keys also control the floating teleprompter while it is visible and the "Bluetooth remote" switch is on: Vol+ = play/pause, Vol− = back to start. Keys are observed, not consumed — they still reach the foreground app, so when the overlay sits on top of the system camera, the remote starts recording and the teleprompter starts scrolling at the same time. Volume behaves normally at all other times.</string>
-    <string name="remote_accessibility_needed_toast">Volume-key remote needs Accessibility permission — enable "Buji Teleprompter" in Accessibility settings</string>
-    <string name="remote_accessibility_on_toast">Volume-key remote ready: Vol+ syncs play/pause, Vol− = back to start</string>
-
-    <!-- Camera recording auto-sync (fallback) -->
+    <!-- Camera recording auto-sync -->
     <string name="camera_recording_started_toast">Camera recording detected — teleprompter started</string>
     <string name="camera_recording_stopped_toast">Camera recording ended — teleprompter paused</string>
 </resources>
