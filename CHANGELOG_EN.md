@@ -14,7 +14,7 @@ English | [中文](CHANGELOG.md)
 - **Pin**: pin/unpin from the long-press action menu; pinned items always sort to the top (in both the "Scripts" and "Completed" tabs)
 - **Groups**: filter the list by group (All / each group / Ungrouped); long-press an item to move it to a group; "Manage groups" supports creating and deleting groups — scripts in a deleted group move to Ungrouped automatically
 - **.md backup import / export**: export all scripts to a single .md file from Settings (Markdown structure: groups as "## sections", scripts as "### titles", an HTML comment recording created/updated/completed times — directly readable); import restores the same structure (groups included), while a plain .md file without "### titles" is imported as one script (title taken from the file name); duplicate content is skipped automatically
-- **Bluetooth remote / volume-key overlay control**: a MediaSession responds to Bluetooth remotes and volume/media keys for play/pause, speed adjustment and back-to-start
+- **Bluetooth remote · follows camera recording**: when the overlay sits on top of the system camera, the teleprompter starts scrolling the moment recording begins and pauses automatically when recording ends (with a toast; enable "Bluetooth Remote · Follow Camera Recording" in the overlay settings)
 - **Resume from last position**: reopening the overlay after closing it mid-scroll shows a "Resume (xx%)" chip; progress resets automatically after finishing or returning to the start
 - **Overlay title-bar progress**: shows elapsed and remaining time while scrolling
 - **Speed fine-tune buttons**: −/+ buttons on both sides of the speed slider in the overlay settings panel adjust the speed by one step per tap
