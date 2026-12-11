@@ -177,6 +177,31 @@ fun ScriptListScreen(
                     }
                 },
                 actions = {
+                    // 排序切换（跟随当前页签循环）：稿件页 创建⇄修改；已完成页 完成⇄创建⇄修改
+                    TextButton(
+                        onClick = {
+                            when (pagerState.currentPage) {
+                                0 -> pendingSortMode = (pendingSortMode + 1) % 2
+                                else -> completedSortMode = (completedSortMode + 1) % 3
+                            }
+                        },
+                        contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 8.dp)
+                    ) {
+                        Text(
+                            text = stringResource(
+                                when (pagerState.currentPage) {
+                                    0 -> if (pendingSortMode == 0) R.string.sort_current_created else R.string.sort_current_updated
+                                    else -> when (completedSortMode) {
+                                        1 -> R.string.sort_current_created
+                                        2 -> R.string.sort_current_updated
+                                        else -> R.string.sort_current_completion
+                                    }
+                                }
+                            ),
+                            style = MaterialTheme.typography.labelMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
                     IconButton(onClick = onOpenSettings) {
                         Icon(
                             Icons.Default.Settings,
@@ -283,42 +308,6 @@ fun ScriptListScreen(
                     ),
                     verticalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
-                    // 完成页顶部排序切换：完成时间 ⇄ 创建时间 ⇄ 修改时间（均为新→旧）
-                    // 默认页顶部排序切换：创建时间 ⇄ 修改时间（均为新→旧）
-                    val sortHeaderLabelRes = when (page) {
-                        0 -> if (pendingSortMode == 0) R.string.sort_by_created_time else R.string.sort_by_updated_time
-                        else -> when (completedSortMode) {
-                            1 -> R.string.sort_by_created_time
-                            2 -> R.string.sort_by_updated_time
-                            else -> R.string.sort_by_completion_time
-                        }
-                    }
-                    val showSortHeader = when (page) {
-                        0 -> list.isNotEmpty()
-                        else -> list.isNotEmpty()
-                    }
-                    if (showSortHeader) {
-                        item(key = "sort_header") {
-                            androidx.compose.material3.TextButton(
-                                onClick = {
-                                    when (page) {
-                                        0 -> pendingSortMode = (pendingSortMode + 1) % 2
-                                        else -> completedSortMode = (completedSortMode + 1) % 3
-                                    }
-                                },
-                                modifier = Modifier.fillMaxWidth(),
-                                contentPadding = androidx.compose.foundation.layout.PaddingValues(
-                                    horizontal = 4.dp, vertical = 0.dp
-                                )
-                            ) {
-                                Text(
-                                    text = stringResource(sortHeaderLabelRes),
-                                    style = MaterialTheme.typography.labelMedium,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
-                            }
-                        }
-                    }
                     items(list, key = { it.id }) { script ->
                         // 完成页卡片显示完成时间而非编辑时间
                         val cardDate = dateFormat.format(
