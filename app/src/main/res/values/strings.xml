@@ -47,6 +47,7 @@
     <string name="dialog_mark_completed_message">要把这篇稿件标记为已完成吗？标记后会归入「已完成」页签</string>
     <string name="dialog_mark_completed_confirm">标记完成</string>
     <string name="completed_date_prefix">完成于 %1$s</string>
+    <string name="sort_menu_desc">排序</string>
     <string name="sort_current_completion">按完成时间</string>
     <string name="sort_current_created">按创建时间</string>
     <string name="sort_current_updated">按修改时间</string>

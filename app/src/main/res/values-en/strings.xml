@@ -47,6 +47,7 @@
     <string name="dialog_mark_completed_message">Mark this script as completed? It will move to the Completed tab</string>
     <string name="dialog_mark_completed_confirm">Mark completed</string>
     <string name="completed_date_prefix">Completed %1$s</string>
+    <string name="sort_menu_desc">Sort</string>
     <string name="sort_current_completion">By completion</string>
     <string name="sort_current_created">By created</string>
     <string name="sort_current_updated">By edited</string>

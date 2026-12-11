@@ -177,30 +177,57 @@ fun ScriptListScreen(
                     }
                 },
                 actions = {
-                    // 排序切换（跟随当前页签循环）：稿件页 创建⇄修改；已完成页 完成⇄创建⇄修改
-                    TextButton(
-                        onClick = {
-                            when (pagerState.currentPage) {
-                                0 -> pendingSortMode = (pendingSortMode + 1) % 2
-                                else -> completedSortMode = (completedSortMode + 1) % 3
+                    // 排序图标按钮 + 下拉菜单（跟随当前页签）：稿件页 创建/修改；已完成页 完成/创建/修改
+                    Box {
+                        var sortMenuOpen by androidx.compose.runtime.remember {
+                            androidx.compose.runtime.mutableStateOf(false)
+                        }
+                        IconButton(onClick = { sortMenuOpen = true }) {
+                            Icon(
+                                painterResource(R.drawable.ic_sort),
+                                contentDescription = stringResource(R.string.sort_menu_desc),
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                        androidx.compose.material3.DropdownMenu(
+                            expanded = sortMenuOpen,
+                            onDismissRequest = { sortMenuOpen = false }
+                        ) {
+                            val sortOptions: List<Pair<Int, Int>> = when (pagerState.currentPage) {
+                                // (排序模式, 菜单文案)
+                                0 -> listOf(0 to R.string.sort_current_created, 1 to R.string.sort_current_updated)
+                                else -> listOf(
+                                    0 to R.string.sort_current_completion,
+                                    1 to R.string.sort_current_created,
+                                    2 to R.string.sort_current_updated
+                                )
                             }
-                        },
-                        contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 8.dp)
-                    ) {
-                        Text(
-                            text = stringResource(
-                                when (pagerState.currentPage) {
-                                    0 -> if (pendingSortMode == 0) R.string.sort_current_created else R.string.sort_current_updated
-                                    else -> when (completedSortMode) {
-                                        1 -> R.string.sort_current_created
-                                        2 -> R.string.sort_current_updated
-                                        else -> R.string.sort_current_completion
+                            val currentMode = when (pagerState.currentPage) {
+                                0 -> pendingSortMode
+                                else -> completedSortMode
+                            }
+                            sortOptions.forEach { (mode, labelRes) ->
+                                androidx.compose.material3.DropdownMenuItem(
+                                    text = { Text(stringResource(labelRes)) },
+                                    trailingIcon = {
+                                        if (mode == currentMode) {
+                                            Icon(
+                                                Icons.Default.Check,
+                                                contentDescription = null,
+                                                modifier = Modifier.size(18.dp)
+                                            )
+                                        }
+                                    },
+                                    onClick = {
+                                        when (pagerState.currentPage) {
+                                            0 -> pendingSortMode = mode
+                                            else -> completedSortMode = mode
+                                        }
+                                        sortMenuOpen = false
                                     }
-                                }
-                            ),
-                            style = MaterialTheme.typography.labelMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
+                                )
+                            }
+                        }
                     }
                     IconButton(onClick = onOpenSettings) {
                         Icon(
