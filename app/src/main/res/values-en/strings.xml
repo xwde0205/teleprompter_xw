@@ -48,6 +48,13 @@
     <string name="dialog_mark_completed_confirm">Mark completed</string>
     <string name="completed_date_prefix">Completed %1$s</string>
     <string name="sort_menu_desc">Sort</string>
+    <string name="share_import_title">Import Script</string>
+    <string name="share_import_confirm">Import</string>
+    <string name="share_import_edit">Import &amp; Edit</string>
+    <string name="share_import_cancel">Cancel</string>
+    <string name="share_imported_toast">Imported “%1$s”</string>
+    <string name="share_import_duplicate_toast">This script is already in the library</string>
+    <string name="share_import_empty_toast">No text content to import</string>
     <string name="sort_current_completion">By completion</string>
     <string name="sort_current_created">By created</string>
     <string name="sort_current_updated">By edited</string>

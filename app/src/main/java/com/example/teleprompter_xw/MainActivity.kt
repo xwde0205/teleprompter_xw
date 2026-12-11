@@ -36,6 +36,7 @@ class MainActivity : ComponentActivity() {
 
     companion object {
         const val EXTRA_OPEN_SETTINGS = "extra_open_settings"
+        const val EXTRA_OPEN_SCRIPT = "extra_open_script"
     }
 
     private val viewModel: ScriptViewModel by viewModels()
@@ -49,9 +50,16 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         val openSettings = intent?.getBooleanExtra(EXTRA_OPEN_SETTINGS, false) == true
+        val openScriptId = intent?.getLongExtra(EXTRA_OPEN_SCRIPT, -1L)?.takeIf { it > 0 }
+        // 分享导入「导入并编辑」直达编辑页；其次设置页；否则主页
+        val initialScreen = when {
+            openScriptId != null -> Screen.Editor(openScriptId)
+            openSettings -> Screen.Settings
+            else -> Screen.List
+        }
         setContent {
             Teleprompter_xwTheme {
-                TeleprompterApp(viewModel, if (openSettings) Screen.Settings else Screen.List)
+                TeleprompterApp(viewModel, initialScreen)
             }
         }
     }
