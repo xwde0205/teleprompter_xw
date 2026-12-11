@@ -2,7 +2,6 @@ package com.example.teleprompter_xw.ui
 
 import android.content.Context
 import android.content.res.ColorStateList
-import android.graphics.Color
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
 import android.graphics.drawable.StateListDrawable
@@ -43,17 +42,18 @@ class OverlaySettingsContentView(
 
     private val density = resources.displayMetrics.density
     private val hideHandler = Handler(Looper.getMainLooper())
+    private val palette = OverlayPalette(isLightUi)
     private var currentConfig: OverlayConfig = initialConfig
     private var activeTab = 0
     private var suppressCallbacks = false
 
-    private val uiAccent: Int get() = if (isLightUi) 0xFF7A6000.toInt() else 0xFFFFD400.toInt()
-    private val uiTextPrimary: Int get() = if (isLightUi) 0xFF1C1C1E.toInt() else Color.WHITE
-    private val uiTextSecondary: Int get() = if (isLightUi) 0xFF5F6368.toInt() else 0xFF9E9E9E.toInt()
-    private val uiPanelStroke: Int get() = if (isLightUi) 0x24141414.toInt() else 0x24FFFFFF.toInt()
-    private val uiIconBtnBg: Int get() = if (isLightUi) 0xFFE9E9E4.toInt() else 0xFF32333B.toInt()
-    private val uiCurrentItemBg: Int get() = if (isLightUi) 0xFFFFF3C2.toInt() else 0xFF2E2A10.toInt()
-    private val uiSwitchThumbOff: Int get() = if (isLightUi) 0xFF9E9E9E.toInt() else 0xFF8E8E93.toInt()
+    private val uiAccent: Int get() = palette.accent
+    private val uiTextPrimary: Int get() = palette.textPrimary
+    private val uiTextSecondary: Int get() = palette.textSecondary
+    private val uiPanelStroke: Int get() = palette.panelStroke
+    private val uiIconBtnBg: Int get() = palette.iconBtnBg
+    private val uiCurrentItemBg: Int get() = palette.currentItemBg
+    private val uiSwitchThumbOff: Int get() = palette.switchThumbOff
 
     private lateinit var tabDisplayBtn: TextView
     private lateinit var tabControlBtn: TextView
@@ -297,6 +297,50 @@ class OverlaySettingsContentView(
             }
         }
         sliderBindings += spec to slider
+
+        // 速度滑杆两侧放 ± 微调按钮：单击一次 ±1 档，拍摄时快速微调比拖滑杆更顺手
+        val sliderHost: View = if (spec.isSpeed) {
+            fun stepBtn(label: String, descRes: Int, delta: Float): TextView = TextView(context).apply {
+                text = label
+                contentDescription = context.getString(descRes)
+                setTextColor(uiAccent)
+                textSize = 17f
+                typeface = Typeface.DEFAULT_BOLD
+                gravity = Gravity.CENTER
+                background = GradientDrawable().apply {
+                    cornerRadius = 12f * density
+                    setColor(uiIconBtnBg)
+                    setStroke((1 * density).toInt().coerceAtLeast(1), uiPanelStroke)
+                }
+                setOnClickListener {
+                    val next = (slider.getValue() + delta)
+                        .coerceIn(spec.range.start, spec.range.endInclusive)
+                    slider.setValue(next)
+                    showSpeedPreview(next.roundToInt())
+                    if (!suppressCallbacks) onConfigChange { spec.update(it, next) }
+                }
+            }
+            LinearLayout(context).apply {
+                orientation = HORIZONTAL
+                gravity = Gravity.CENTER_VERTICAL
+                addView(
+                    stepBtn("−", R.string.speed_step_desc_minus, -1f),
+                    LayoutParams((40 * density).toInt(), (36 * density).toInt()).apply {
+                        marginEnd = (8 * density).toInt()
+                    }
+                )
+                addView(slider, LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+                addView(
+                    stepBtn("+", R.string.speed_step_desc_plus, 1f),
+                    LayoutParams((40 * density).toInt(), (36 * density).toInt()).apply {
+                        marginStart = (8 * density).toInt()
+                    }
+                )
+            }
+        } else {
+            slider
+        }
+
         return LinearLayout(context).apply {
             orientation = VERTICAL
             addView(
@@ -308,7 +352,7 @@ class OverlaySettingsContentView(
                 LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
             )
             addView(
-                slider,
+                sliderHost,
                 LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
             )
         }
@@ -351,7 +395,7 @@ class OverlaySettingsContentView(
         val sw = Switch(context).apply {
             isChecked = getter(currentConfig)
             val accent = uiAccent
-            val trackFill = if (isLightUi) 0xFFFFFFFF.toInt() else 0xFF3A3B42.toInt()
+            val trackFill = palette.switchTrackOnFill
             fun track(fill: Int, stroke: Int): GradientDrawable = GradientDrawable().apply {
                 cornerRadius = 14f * density
                 setColor(fill)
@@ -362,7 +406,7 @@ class OverlaySettingsContentView(
                 addState(intArrayOf(android.R.attr.state_checked), track(trackFill, accent))
                 addState(
                     intArrayOf(),
-                    track(if (isLightUi) 0xFFE4E4DF.toInt() else 0xFF3A3B42.toInt(), 0x00000000)
+                    track(palette.switchTrackOff, 0x00000000)
                 )
             }
             thumbTintList = ColorStateList(

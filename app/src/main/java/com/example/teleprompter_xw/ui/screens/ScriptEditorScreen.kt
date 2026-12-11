@@ -29,6 +29,7 @@ import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -87,8 +88,16 @@ fun ScriptEditorScreen(
     }
 
     val context = androidx.compose.ui.platform.LocalContext.current
+    fun flushAndBack() {
+        if ((title != lastSavedTitle || content != lastSavedContent) &&
+            (title.isNotBlank() || content.isNotBlank())
+        ) {
+            viewModel.save(savedId, title, content) {}
+        }
+        onBack()
+    }
     // 系统返回键回到列表（此前没注册 BackHandler，返回键会直接退出 App）
-    androidx.activity.compose.BackHandler { onBack() }
+    androidx.activity.compose.BackHandler { flushAndBack() }
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
         topBar = {
@@ -100,7 +109,7 @@ fun ScriptEditorScreen(
                     )
                 },
                 navigationIcon = {
-                    IconButton(onClick = onBack) {
+                    IconButton(onClick = ::flushAndBack) {
                         Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.back))
                     }
                 },
@@ -189,7 +198,8 @@ fun ScriptEditorScreen(
                     .padding(vertical = 12.dp),
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                val speechRate = rememberSpeechRate()
+                val overlayConfig by viewModel.overlayConfig.collectAsState()
+                val speechRate = kotlin.math.round(overlayConfig.speechRate).toInt()
                 EditorMetaChip(
                     text = stringResource(
                         R.string.editor_meta,

@@ -29,6 +29,7 @@ class SpeedPreviewView(context: Context) : View(context) {
     private var speedLevel = 100f
     private var scrollPx = 0f
     private var lastFrameNs = 0L
+    private var callbackScheduled = false
     /** 排版参数变化后置 true，下一帧重建 StaticLayout（不清滚动进度） */
     private var needsRebuild = true
 
@@ -41,29 +42,39 @@ class SpeedPreviewView(context: Context) : View(context) {
 
     private val frameCallback = object : Choreographer.FrameCallback {
         override fun doFrame(frameTimeNanos: Long) {
-            if (visibility == View.VISIBLE) {
-                if (needsRebuild) rebuild()
-                val l = layout
-                if (l != null && l.height > 0) {
-                    val last = lastFrameNs
-                    lastFrameNs = frameTimeNanos
-                    if (last > 0L) {
-                        val dt = (frameTimeNanos - last) / 1_000_000_000f
-                        scrollPx += baseSpeedPxPerSec * dt
-                        if (scrollPx >= l.height) scrollPx %= l.height
-                        invalidate()
-                    }
-                }
-            } else {
+            if (visibility != View.VISIBLE || !isAttachedToWindow) {
+                callbackScheduled = false
                 lastFrameNs = 0L
+                return
             }
-            // 无条件续帧：init 首帧时视图尚未 attach，若条件续帧动画循环会在出生帧就中断
+            if (needsRebuild) rebuild()
+            val l = layout
+            if (l != null && l.height > 0) {
+                val last = lastFrameNs
+                lastFrameNs = frameTimeNanos
+                if (last > 0L) {
+                    val dt = (frameTimeNanos - last) / 1_000_000_000f
+                    scrollPx += baseSpeedPxPerSec * dt
+                    if (scrollPx >= l.height) scrollPx %= l.height
+                    invalidate()
+                }
+            }
             Choreographer.getInstance().postFrameCallback(this)
         }
     }
 
-    init {
-        Choreographer.getInstance().postFrameCallback(frameCallback)
+    private fun startLoop() {
+        if (!callbackScheduled && isAttachedToWindow && visibility == View.VISIBLE) {
+            callbackScheduled = true
+            lastFrameNs = 0L
+            Choreographer.getInstance().postFrameCallback(frameCallback)
+        }
+    }
+
+    private fun stopLoop() {
+        callbackScheduled = false
+        lastFrameNs = 0L
+        Choreographer.getInstance().removeFrameCallback(frameCallback)
     }
 
     /** 更新预览参数（档位/字号/行距/文本）。只更新速度时不重建排版、不清进度，
@@ -81,6 +92,7 @@ class SpeedPreviewView(context: Context) : View(context) {
             lineSpacingFactor = lineSpacing
             needsRebuild = true
         }
+        startLoop()
         invalidate()
     }
 
@@ -113,8 +125,18 @@ class SpeedPreviewView(context: Context) : View(context) {
         canvas.restore()
     }
 
+    override fun onAttachedToWindow() {
+        super.onAttachedToWindow()
+        startLoop()
+    }
+
+    override fun onVisibilityChanged(changedView: View, visibility: Int) {
+        super.onVisibilityChanged(changedView, visibility)
+        if (visibility == View.VISIBLE) startLoop() else stopLoop()
+    }
+
     override fun onDetachedFromWindow() {
-        Choreographer.getInstance().removeFrameCallback(frameCallback)
+        stopLoop()
         super.onDetachedFromWindow()
     }
 }

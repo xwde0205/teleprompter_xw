@@ -49,6 +49,10 @@ class TeleprompterView(context: Context) : View(context) {
     var isRunning = false
         private set
 
+    /** 是否已滚动到底（滚完或手动拖到底） */
+    val isFinished: Boolean
+        get() = finished
+
     private val density = resources.displayMetrics.density
 
     private val textPaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
@@ -84,6 +88,10 @@ class TeleprompterView(context: Context) : View(context) {
         xfermode = PorterDuffXfermode(PorterDuff.Mode.DST_IN)
     }
     private var fadeMaskHeight = -1
+    private val handlePath = Path()
+    private val handleRect = RectF()
+    private val handleRadii = FloatArray(8)
+    private val gripRect = RectF()
     private var scrollPx = 0f
     private var lastFrameNs = 0L
     private var finished = false
@@ -228,6 +236,24 @@ class TeleprompterView(context: Context) : View(context) {
         invalidate()
     }
 
+    /** 当前滚动进度比例（0–1，相对「全文高度 + 读行偏移」），供断点续播与时长估算使用 */
+    fun progressFraction(): Float {
+        val l = layout ?: return 0f
+        val maxScroll = l.height + markerY
+        if (maxScroll <= 0f) return 0f
+        return (scrollPx / maxScroll).coerceIn(0f, 1f)
+    }
+
+    /** 直接跳到指定进度比例（0–1），用于「继续上次位置」 */
+    fun seekToFraction(fraction: Float) {
+        val l = layout ?: return
+        val maxScroll = l.height + markerY
+        scrollPx = fraction.coerceIn(0f, 1f) * maxScroll
+        if (finished) finished = false
+        if (scrollPx >= maxScroll) notifyScrollCompleted()
+        invalidate()
+    }
+
     fun play() {
         if (finished) { scrollPx = 0f; finished = false }
         if (!isRunning) {
@@ -312,15 +338,19 @@ class TeleprompterView(context: Context) : View(context) {
         val left = width - handleW
         val top = my - handleH / 2f
         val r = 10f * density
-        val path = Path().apply {
-            addRoundRect(
-                RectF(left, top, width.toFloat(), top + handleH),
-                floatArrayOf(r, r, 0f, 0f, 0f, 0f, r, r),
-                Path.Direction.CW
-            )
-        }
-        canvas.drawPath(path, handleFillPaint)
-        canvas.drawPath(path, handleStrokePaint)
+        handleRadii[0] = r
+        handleRadii[1] = r
+        handleRadii[2] = 0f
+        handleRadii[3] = 0f
+        handleRadii[4] = 0f
+        handleRadii[5] = 0f
+        handleRadii[6] = r
+        handleRadii[7] = r
+        handleRect.set(left, top, width.toFloat(), top + handleH)
+        handlePath.rewind()
+        handlePath.addRoundRect(handleRect, handleRadii, Path.Direction.CW)
+        canvas.drawPath(handlePath, handleFillPaint)
+        canvas.drawPath(handlePath, handleStrokePaint)
         // 三条横纹：拖拽纹路
         val barW = 10f * density
         val barH = 2f * density
@@ -328,10 +358,8 @@ class TeleprompterView(context: Context) : View(context) {
         val cx = left + handleW / 2f
         for (i in -1..1) {
             val by = my + i * (barH + gap)
-            canvas.drawRoundRect(
-                RectF(cx - barW / 2f, by - barH / 2f, cx + barW / 2f, by + barH / 2f),
-                barH, barH, handleGripPaint
-            )
+            gripRect.set(cx - barW / 2f, by - barH / 2f, cx + barW / 2f, by + barH / 2f)
+            canvas.drawRoundRect(gripRect, barH, barH, handleGripPaint)
         }
     }
 

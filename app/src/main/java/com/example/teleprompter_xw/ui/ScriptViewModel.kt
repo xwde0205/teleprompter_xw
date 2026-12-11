@@ -5,26 +5,51 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.teleprompter_xw.R
 import com.example.teleprompter_xw.data.AppDatabase
+import com.example.teleprompter_xw.data.GroupEntity
+import com.example.teleprompter_xw.data.OverlayConfig
+import com.example.teleprompter_xw.data.OverlayConfigRepository
 import com.example.teleprompter_xw.data.ScriptEntity
+import com.example.teleprompter_xw.data.buildMarkdownBackup
+import com.example.teleprompter_xw.data.parseMarkdownBackup
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+
+/** 标题留空时，取文稿第一行非空文字（最多 20 字）作为标题 */
+internal fun deriveScriptTitle(content: String, fallback: String): String {
+    val firstLine = content.lines().firstOrNull { it.isNotBlank() }?.trim() ?: ""
+    return firstLine.take(20).ifBlank { fallback }
+}
+
+/** 去空白归一化（用于剪贴板导入查重） */
+internal fun normalizeScriptForDedup(text: String): String =
+    text.filterNot { it.isWhitespace() }
 
 class ScriptViewModel(app: Application) : AndroidViewModel(app) {
 
     private val dao = AppDatabase.get(app).scriptDao()
+    val configRepository = OverlayConfigRepository(app)
 
     val scripts: StateFlow<List<ScriptEntity>> = dao.observeAll()
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
+    /** 全部分组名（首页筛选菜单用） */
+    val groups: StateFlow<List<String>> = dao.observeGroupEntities()
+        .map { list -> list.map { it.name } }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+
+    val overlayConfig: StateFlow<OverlayConfig> = configRepository.configFlow
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), OverlayConfig())
+
     suspend fun getScript(id: Long): ScriptEntity? = dao.getById(id)
 
     /** 标题留空时，取文稿第一行非空文字（最多 20 字）作为标题 */
-    private fun deriveTitle(content: String): String {
-        val firstLine = content.lines().firstOrNull { it.isNotBlank() }?.trim() ?: ""
-        return firstLine.take(20).ifBlank { getApplication<Application>().getString(R.string.untitled) }
-    }
+    private fun deriveTitle(content: String): String =
+        deriveScriptTitle(content, getApplication<Application>().getString(R.string.untitled))
 
     /** 保存（手动保存按钮）：完成后回调稿件 id */
     fun save(id: Long?, title: String, content: String, onDone: (Long) -> Unit) {
@@ -76,9 +101,11 @@ class ScriptViewModel(app: Application) : AndroidViewModel(app) {
      */
     fun importClipboardText(text: String, onResult: (id: Long, alreadyExists: Boolean) -> Unit) {
         viewModelScope.launch {
-            val normalized = text.filterNot { it.isWhitespace() }
-            val existing = dao.getAll().firstOrNull {
-                it.content.filterNot { c -> c.isWhitespace() } == normalized
+            val existing = withContext(Dispatchers.Default) {
+                val normalized = normalizeScriptForDedup(text)
+                dao.getAll().firstOrNull {
+                    normalizeScriptForDedup(it.content) == normalized
+                }
             }
             if (existing != null) {
                 onResult(existing.id, true)
@@ -109,5 +136,82 @@ class ScriptViewModel(app: Application) : AndroidViewModel(app) {
     /** 取消完整滚动完成标记（completedAt 置 0） */
     fun clearCompleted(id: Long) {
         viewModelScope.launch { dao.clearCompleted(id) }
+    }
+
+    /** 置顶 / 取消置顶 */
+    fun setPinned(id: Long, pinned: Boolean) {
+        viewModelScope.launch { dao.setPinned(id, pinned) }
+    }
+
+    /** 移动到分组（空字符串 = 移出分组）；新分组名自动建档 */
+    fun setGroup(id: Long, group: String) {
+        val name = group.trim()
+        viewModelScope.launch {
+            if (name.isNotEmpty()) dao.insertGroup(GroupEntity(name = name))
+            dao.setGroup(id, name)
+        }
+    }
+
+    /** 新建分组（同名忽略） */
+    fun createGroup(name: String) {
+        val trimmed = name.trim()
+        if (trimmed.isEmpty()) return
+        viewModelScope.launch { dao.insertGroup(GroupEntity(name = trimmed)) }
+    }
+
+    /** 删除分组：组内稿件全部移入未分组 */
+    fun deleteGroup(name: String) {
+        viewModelScope.launch {
+            dao.deleteGroupByName(name)
+            dao.clearGroup(name)
+        }
+    }
+
+    /** 导出全部稿件为 .md 备份文本（回调 count 与 markdown 内容；fileName 写进一级标题） */
+    fun exportAll(fileName: String, onReady: (count: Int, markdown: String) -> Unit) {
+        viewModelScope.launch {
+            val list = withContext(Dispatchers.IO) { dao.getAll() }
+            onReady(list.size, withContext(Dispatchers.Default) { buildMarkdownBackup(list, fileName) })
+        }
+    }
+
+    /**
+     * 从 .md 文件导入：支持「整库备份」（## 分组 / ### 标题结构，逐篇去重导入）
+     * 和「单篇普通文稿」（整体导入一篇，标题取文件名）。
+     */
+    fun importFromMd(text: String, fallbackTitle: String, onResult: (imported: Int, total: Int) -> Unit) {
+        viewModelScope.launch {
+            val parsed = withContext(Dispatchers.Default) { parseMarkdownBackup(text, fallbackTitle) }
+            if (parsed.isEmpty()) {
+                onResult(0, 0)
+                return@launch
+            }
+            val existing = withContext(Dispatchers.Default) {
+                dao.getAll().mapTo(mutableSetOf()) { normalizeScriptForDedup(it.content) }
+            }
+            // 备份里携带的分组先建档（含空分组也能恢复），保证分组不丢
+            val newGroups = parsed.map { it.group.trim() }
+                .filter { it.isNotEmpty() }
+                .distinct()
+                .map { GroupEntity(name = it) }
+            if (newGroups.isNotEmpty()) dao.insertGroups(newGroups)
+            val now = System.currentTimeMillis()
+            val toInsert = mutableListOf<ScriptEntity>()
+            for (p in parsed) {
+                val norm = normalizeScriptForDedup(p.content)
+                if (norm in existing) continue
+                existing += norm
+                toInsert += ScriptEntity(
+                    title = p.title.ifBlank { deriveTitle(p.content) },
+                    content = p.content,
+                    createdAt = if (p.createdAt > 0) p.createdAt else now,
+                    updatedAt = if (p.updatedAt > 0) p.updatedAt else now,
+                    completedAt = p.completedAt,
+                    groupName = p.group.trim()
+                )
+            }
+            if (toInsert.isNotEmpty()) dao.upsertAll(toInsert)
+            onResult(toInsert.size, parsed.size)
+        }
     }
 }

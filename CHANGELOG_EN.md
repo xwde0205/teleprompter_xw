@@ -2,14 +2,23 @@
 
 English | [中文](CHANGELOG.md)
 
-## v1.2 (in development)
+## v1.2 (2026-12-11)
 
 ### Added
 
 - **Clipboard quick import**: copy a script in WeChat, switch back to the app and a bottom import sheet pops up automatically (title from the first line, content preview, duplicate content won't be imported twice), with "Import" and "Import & Edit" actions
 - **Undo delete**: after deleting a script a snackbar with "Undo" appears; tapping it restores the script as it was (id, timestamps and completion mark included)
 - **Editor autosave**: drafts are saved silently 1.5 s after typing stops — crashes or accidental exits no longer lose your script; empty drafts are not stored
-- **Manual completion marking**: long-press a script item and confirm to mark it as completed (moves to the "Completed" tab); long-press a completed item to remove the mark
+- **Manual completion marking**: long-press a script item to open an action menu and confirm to mark it as completed (moves to the "Completed" tab); long-press a completed item to remove the mark
+- **Script search**: a search field at the top of the list filters scripts in real time by title or content, with a message when nothing matches
+- **Pin**: pin/unpin from the long-press action menu; pinned items always sort to the top (in both the "Scripts" and "Completed" tabs)
+- **Groups**: filter the list by group (All / each group / Ungrouped); long-press an item to move it to a group; "Manage groups" supports creating and deleting groups — scripts in a deleted group move to Ungrouped automatically
+- **.md backup import / export**: export all scripts to a single .md file from Settings (Markdown structure: groups as "## sections", scripts as "### titles", an HTML comment recording created/updated/completed times — directly readable); import restores the same structure (groups included), while a plain .md file without "### titles" is imported as one script (title taken from the file name); duplicate content is skipped automatically
+- **Bluetooth remote / volume-key overlay control**: a MediaSession responds to Bluetooth remotes and volume/media keys for play/pause, speed adjustment and back-to-start
+- **Resume from last position**: reopening the overlay after closing it mid-scroll shows a "Resume (xx%)" chip; progress resets automatically after finishing or returning to the start
+- **Overlay title-bar progress**: shows elapsed and remaining time while scrolling
+- **Speed fine-tune buttons**: −/+ buttons on both sides of the speed slider in the overlay settings panel adjust the speed by one step per tap
+- **Screen-state restore**: after the system kills and restarts the app process, it reopens on the previous screen (including the script being edited)
 - The "Completed" tab is sorted by completion time (newest first), and cards show the completion time (the default tab still shows the edit time)
 - The "Completed" tab supports switching the sort order: completion time / created time / last edited (both newest first)
 - The "Scripts" tab supports switching the sort order: created time / last edited (newest first); for brand-new scripts the created and edited times are identical

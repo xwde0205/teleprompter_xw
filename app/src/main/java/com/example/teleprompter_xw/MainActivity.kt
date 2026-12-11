@@ -14,11 +14,11 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.Saver
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
 import androidx.core.content.ContextCompat
-import com.example.teleprompter_xw.data.OverlayConfigRepository
 import com.example.teleprompter_xw.overlay.TeleprompterOverlayService
 import com.example.teleprompter_xw.ui.ScriptViewModel
 import com.example.teleprompter_xw.ui.screens.ScriptEditorScreen
@@ -31,6 +31,28 @@ private sealed interface Screen {
     data object List : Screen
     data class Editor(val scriptId: Long?) : Screen
     data object Settings : Screen
+
+    companion object {
+        val Saver: Saver<Screen, Any> = Saver(
+            save = { s ->
+                when (s) {
+                    List -> listOf(0, -1L)
+                    is Editor -> listOf(1, s.scriptId ?: -1L)
+                    Settings -> listOf(2, -1L)
+                }
+            },
+            restore = { raw ->
+                val list = raw as? kotlin.collections.List<*> ?: return@Saver List
+                val type = (list.getOrNull(0) as? Int) ?: 0
+                val id = (list.getOrNull(1) as? Long)?.takeIf { it >= 0L }
+                when (type) {
+                    1 -> Editor(id)
+                    2 -> Settings
+                    else -> List
+                }
+            }
+        )
+    }
 }
 
 class MainActivity : ComponentActivity() {
@@ -134,9 +156,8 @@ private fun TeleprompterApp(
     clipboardText: String?,
     onClipboardDismiss: () -> Unit
 ) {
-    var screen by remember { mutableStateOf(initialScreen) }
+    var screen by rememberSaveable(stateSaver = Screen.Saver) { mutableStateOf(initialScreen) }
     val context = LocalContext.current
-    val configRepository = remember { OverlayConfigRepository(context) }
 
     Box {
         when (val current = screen) {
@@ -154,7 +175,8 @@ private fun TeleprompterApp(
                 onBack = { screen = Screen.List }
             )
             Screen.Settings -> SettingsScreen(
-                configRepository = configRepository,
+                viewModel = viewModel,
+                configRepository = viewModel.configRepository,
                 onBack = { screen = Screen.List }
             )
         }

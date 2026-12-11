@@ -39,6 +39,7 @@
     <string name="label_speed">滚动速度</string>
     <string name="label_start_countdown">开始倒计时</string>
     <string name="label_speech_rate">语速</string>
+    <string name="unit_cpm">字/分</string>
     <string name="dialog_completed_title">完成标记</string>
     <string name="dialog_completed_message">这篇稿件已完成一次完整滚动，要取消这个标记吗？</string>
     <string name="dialog_keep_action">取消操作</string>
@@ -59,6 +60,44 @@
     <string name="sort_current_completion">按完成时间</string>
     <string name="sort_current_created">按创建时间</string>
     <string name="sort_current_updated">按修改时间</string>
+
+    <!-- 搜索与置顶 -->
+    <string name="search_desc">搜索稿件</string>
+    <string name="close_search">关闭搜索</string>
+    <string name="search_hint">搜索标题或正文</string>
+    <string name="search_no_result">没有匹配的稿件</string>
+    <string name="pin">置顶</string>
+    <string name="unpin">取消置顶</string>
+
+    <!-- 分组 -->
+    <string name="group_all">全部</string>
+    <string name="group_menu_desc">分组筛选</string>
+    <string name="group_none">未分组</string>
+    <string name="group_empty">这个分组还没有稿件</string>
+    <string name="move_to_group">移动到分组</string>
+    <string name="new_group_hint">新分组名（留空 = 移出分组）</string>
+    <string name="existing_groups">已有分组（点击直接归入）</string>
+    <string name="manage_groups">管理分组…</string>
+    <string name="manage_groups_title">管理分组</string>
+    <string name="new_group_name">新分组名</string>
+    <string name="create_group">新建</string>
+    <string name="delete_group_desc">删除分组</string>
+    <string name="group_deleted">已删除分组「%1$s」，组内稿件移入未分组</string>
+
+    <!-- 设置页：导入导出 -->
+    <string name="import_export_section_title">导入 / 导出备份（.md）</string>
+
+    <!-- 文件导入导出 -->
+    <string name="more_menu_desc">更多操作</string>
+    <string name="menu_import_md">从文件导入（.md）</string>
+    <string name="menu_export_md">导出全部稿件（.md）</string>
+    <string name="import_file_invalid">仅支持 .md 文稿文件</string>
+    <string name="import_file_empty">文件内容为空</string>
+    <string name="import_file_failed">读取文件失败，请重试</string>
+    <string name="import_md_result">已导入 %1$d/%2$d 篇（重复内容已跳过）</string>
+    <string name="export_md_done">已导出 %1$d 篇稿件</string>
+    <string name="export_md_empty">还没有可导出的稿件</string>
+    <string name="export_md_failed">写入文件失败，请重试</string>
     <string name="label_text_color">文字颜色</string>
     <string name="label_text_bold">文字加粗</string>
     <string name="speed_preview_sample">各位好，欢迎来到不羁的心灵。今天想跟大家聊一个话题：为什么我们明明很努力，却还是感到焦虑？答案也许很简单——我们一直在向外追赶，却忘了向内看清。接下来的几分钟，请你跟着这行文字的节奏，找到最舒服的跟读速度。</string>
@@ -103,4 +142,16 @@
     <string name="bubble_badge">词</string>
     <string name="settings_tab_display">显示排版</string>
     <string name="settings_tab_control">滚动控制</string>
+
+    <!-- 断点续播与滚动状态 -->
+    <string name="resume_last_position">继续上次位置（%1$d%%）</string>
+    <string name="title_bar_progress">已滚 %1$s · 剩 %2$s</string>
+
+    <!-- 速度微调按钮 -->
+    <string name="speed_step_desc_minus">减速 1 档</string>
+    <string name="speed_step_desc_plus">加速 1 档</string>
+
+    <!-- 设置页：备份文件格式说明 -->
+    <string name="md_format_section_title">备份文件格式（.md）</string>
+    <string name="md_format_section_desc">导出的备份按 Markdown 结构组织，直接可读：文件开头是 YAML 区（导出时间、篇数），分组为 “## 分组名” 章节（未分组稿件收在 “## 未分组” 下），稿件标题为 “### 标题”，正文紧随标题之后；标题下一行的 HTML 注释记录创建/修改/完成时间（渲染时不可见）。导入时按同样结构还原（含分组），纯 .md 文稿（没有 “### 标题”）则整篇导入为一篇，标题取文件名；稿件按内容去重，重复自动跳过。</string>
 </resources>

@@ -25,6 +25,8 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.PlayArrow
@@ -46,6 +48,7 @@ import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Tab
 import androidx.compose.material3.TabRow
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
@@ -70,27 +73,23 @@ import androidx.compose.ui.unit.sp
 import com.example.teleprompter_xw.R
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.layout.heightIn
 import com.example.teleprompter_xw.data.ScriptEntity
 import kotlin.math.roundToInt
 import com.example.teleprompter_xw.ui.ScriptViewModel
 import com.example.teleprompter_xw.ui.theme.BrandYellow
 import com.example.teleprompter_xw.ui.theme.BrandYellowDark
 import kotlinx.coroutines.launch
+import android.widget.Toast
 import androidx.compose.ui.graphics.luminance
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 
-/** 口播语速（字/分钟）：读取设置里的语速配置，默认 220，随设置变化实时刷新 */
-@Composable
-fun rememberSpeechRate(): Int {
-    val context = LocalContext.current
-    val flow = remember(context) {
-        com.example.teleprompter_xw.data.OverlayConfigRepository(context).configFlow
-    }
-    val config by flow.collectAsState(initial = com.example.teleprompter_xw.data.OverlayConfig())
-    return config.speechRate.roundToInt()
-}
+/** 分组筛选哨兵值：表示「未分组」 */
+private const val GROUP_FILTER_NONE = "@@none@@"
 
 fun estimateSpeechDuration(text: String, charsPerMinute: Int, context: android.content.Context): String {
     val chars = text.count { !it.isWhitespace() }
@@ -115,32 +114,152 @@ fun ScriptListScreen(
     val dateFormat = rememberDateFormatter()
     val scope = androidx.compose.runtime.rememberCoroutineScope()
     val context = LocalContext.current
-    // 语速只在本屏收集一次：避免每张卡片各挂一个 DataStore Flow 收集器
-    val speechRate = rememberSpeechRate()
+    val overlayConfig by viewModel.overlayConfig.collectAsState()
+    val speechRate = overlayConfig.speechRate.roundToInt()
 
     // 主页分两页：0 = 默认页（未完成稿件），1 = 完成页（完整滚动过的稿件，可切换排序）
     val pagerState = rememberPagerState(pageCount = { 2 })
-    // 默认页排序：0 = 创建时间（默认），1 = 修改时间；均为新→旧，点击循环切换
+    // 搜索：右上角放大镜开关，按标题/正文模糊匹配（两个页签都生效）
+    var searchOpen by androidx.compose.runtime.saveable.rememberSaveable {
+        androidx.compose.runtime.mutableStateOf(false)
+    }
+    var query by androidx.compose.runtime.saveable.rememberSaveable {
+        androidx.compose.runtime.mutableStateOf("")
+    }
+    val q = query.trim()
+    fun matchesSearch(s: ScriptEntity): Boolean =
+        q.isEmpty() || s.title.contains(q, ignoreCase = true) || s.content.contains(q, ignoreCase = true)
+
+    // 分组：长按条目可移动到分组；右上角图标下拉筛选，"" = 全部，GROUP_FILTER_NONE = 未分组
+    val groups by viewModel.groups.collectAsState()
+    var selectedGroup by androidx.compose.runtime.saveable.rememberSaveable {
+        androidx.compose.runtime.mutableStateOf("")
+    }
+    // 分组管理弹窗（新建 / 删除分组）
+    var showGroupManageDialog by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
+    if (showGroupManageDialog) {
+        var newGroupName by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf("") }
+        AlertDialog(
+            onDismissRequest = { showGroupManageDialog = false },
+            title = {
+                Text(
+                    stringResource(R.string.manage_groups_title),
+                    style = MaterialTheme.typography.titleMedium
+                )
+            },
+            text = {
+                Column(modifier = Modifier.heightIn(max = 380.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        OutlinedTextField(
+                            value = newGroupName,
+                            onValueChange = { newGroupName = it },
+                            placeholder = {
+                                Text(
+                                    stringResource(R.string.new_group_name),
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    style = MaterialTheme.typography.bodySmall
+                                )
+                            },
+                            singleLine = true,
+                            shape = MaterialTheme.shapes.extraLarge,
+                            modifier = Modifier.weight(1f)
+                        )
+                        Spacer(Modifier.width(8.dp))
+                        Button(
+                            onClick = {
+                                viewModel.createGroup(newGroupName)
+                                newGroupName = ""
+                            },
+                            enabled = newGroupName.isNotBlank()
+                        ) {
+                            Text(stringResource(R.string.create_group))
+                        }
+                    }
+                    if (groups.isNotEmpty()) {
+                        Spacer(Modifier.height(8.dp))
+                        Column(
+                            modifier = Modifier
+                                .weight(1f, fill = false)
+                                .verticalScroll(rememberScrollState())
+                        ) {
+                            groups.forEach { g ->
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    modifier = Modifier.fillMaxWidth()
+                                ) {
+                                    Text(
+                                        text = g,
+                                        style = MaterialTheme.typography.bodyMedium,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                        modifier = Modifier
+                                            .weight(1f)
+                                            .padding(vertical = 10.dp)
+                                    )
+                                    IconButton(
+                                        onClick = {
+                                            viewModel.deleteGroup(g)
+                                            // 正在筛选被删分组时回到「全部」
+                                            if (selectedGroup == g) selectedGroup = ""
+                                            Toast.makeText(
+                                                context,
+                                                context.getString(R.string.group_deleted, g),
+                                                Toast.LENGTH_SHORT
+                                            ).show()
+                                        },
+                                        modifier = Modifier.size(36.dp)
+                                    ) {
+                                        Icon(
+                                            Icons.Outlined.Delete,
+                                            contentDescription = stringResource(R.string.delete_group_desc),
+                                            tint = MaterialTheme.colorScheme.error,
+                                            modifier = Modifier.size(20.dp)
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { showGroupManageDialog = false }) {
+                    Text(stringResource(R.string.dialog_keep_action))
+                }
+            }
+        )
+    }
+    fun matchesGroup(s: ScriptEntity): Boolean = when (selectedGroup) {
+        "" -> true
+        GROUP_FILTER_NONE -> s.groupName.isBlank()
+        else -> s.groupName == selectedGroup
+    }
+
+    // 默认页排序：0 = 创建时间（默认），1 = 修改时间；均为新→旧，点击循环切换；置顶条目始终排最前
     var pendingSortMode by androidx.compose.runtime.saveable.rememberSaveable {
         androidx.compose.runtime.mutableStateOf(0)
     }
-    val pendingScripts = scripts.filter { it.completedAt == 0L }.let { pending ->
-        if (pendingSortMode == 0) {
-            pending.sortedByDescending { s -> s.createdAt }
+    val pendingScripts = remember(scripts, q, selectedGroup, pendingSortMode) {
+        val byTime = if (pendingSortMode == 0) {
+            compareByDescending<ScriptEntity> { it.createdAt }
         } else {
-            pending.sortedByDescending { s -> s.updatedAt }
+            compareByDescending<ScriptEntity> { it.updatedAt }
         }
+        scripts.filter { it.completedAt == 0L && matchesSearch(it) && matchesGroup(it) }
+            .sortedWith(compareByDescending<ScriptEntity> { it.pinned }.then(byTime))
     }
-    // 完成页排序：0 = 完成时间（默认），1 = 创建时间，2 = 修改时间；均为新→旧，点击循环切换
+    // 完成页排序：0 = 完成时间（默认），1 = 创建时间，2 = 修改时间；均为新→旧，点击循环切换；置顶条目始终排最前
     var completedSortMode by androidx.compose.runtime.saveable.rememberSaveable {
         androidx.compose.runtime.mutableStateOf(0)
     }
-    val completedScripts = scripts.filter { it.completedAt > 0L }.let { completed ->
-        when (completedSortMode) {
-            1 -> completed.sortedByDescending { s -> s.createdAt }
-            2 -> completed.sortedByDescending { s -> s.updatedAt }
-            else -> completed.sortedByDescending { s -> s.completedAt }
+    val completedScripts = remember(scripts, q, selectedGroup, completedSortMode) {
+        val byTime = when (completedSortMode) {
+            1 -> compareByDescending<ScriptEntity> { it.createdAt }
+            2 -> compareByDescending<ScriptEntity> { it.updatedAt }
+            else -> compareByDescending<ScriptEntity> { it.completedAt }
         }
+        scripts.filter { it.completedAt > 0L && matchesSearch(it) && matchesGroup(it) }
+            .sortedWith(compareByDescending<ScriptEntity> { it.pinned }.then(byTime))
     }
 
     // 删除撤销：Snackbar 提示被删稿件，点「撤销」按原实体恢复入库
@@ -187,6 +306,18 @@ fun ScriptListScreen(
                     }
                 },
                 actions = {
+                    // 搜索：点击展开/收起搜索框（放在排序左侧）
+                    IconButton(onClick = {
+                        searchOpen = !searchOpen
+                        if (!searchOpen) query = ""
+                    }) {
+                        Icon(
+                            Icons.Default.Search,
+                            contentDescription = stringResource(R.string.search_desc),
+                            tint = if (searchOpen) MaterialTheme.colorScheme.primary
+                            else MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
                     // 排序图标按钮 + 下拉菜单（跟随当前页签）：稿件页 创建/修改；已完成页 完成/创建/修改
                     Box {
                         var sortMenuOpen by androidx.compose.runtime.remember {
@@ -239,6 +370,72 @@ fun ScriptListScreen(
                             }
                         }
                     }
+                    // 分组筛选：右上角文件夹图标 + 下拉菜单（全部 / 未分组 / 各分组）
+                    Box {
+                        var groupMenuOpen by androidx.compose.runtime.remember {
+                            androidx.compose.runtime.mutableStateOf(false)
+                        }
+                        IconButton(onClick = { groupMenuOpen = true }) {
+                            Icon(
+                                painterResource(R.drawable.ic_group),
+                                contentDescription = stringResource(R.string.group_menu_desc),
+                                tint = if (selectedGroup.isNotEmpty()) MaterialTheme.colorScheme.primary
+                                else MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                        androidx.compose.material3.DropdownMenu(
+                            expanded = groupMenuOpen,
+                            onDismissRequest = { groupMenuOpen = false }
+                        ) {
+                            androidx.compose.material3.DropdownMenuItem(
+                                text = { Text(stringResource(R.string.group_all)) },
+                                trailingIcon = {
+                                    if (selectedGroup.isEmpty()) {
+                                        Icon(Icons.Default.Check, contentDescription = null, modifier = Modifier.size(18.dp))
+                                    }
+                                },
+                                onClick = {
+                                    selectedGroup = ""
+                                    groupMenuOpen = false
+                                }
+                            )
+                            androidx.compose.material3.DropdownMenuItem(
+                                text = { Text(stringResource(R.string.group_none)) },
+                                trailingIcon = {
+                                    if (selectedGroup == GROUP_FILTER_NONE) {
+                                        Icon(Icons.Default.Check, contentDescription = null, modifier = Modifier.size(18.dp))
+                                    }
+                                },
+                                onClick = {
+                                    selectedGroup = GROUP_FILTER_NONE
+                                    groupMenuOpen = false
+                                }
+                            )
+                            groups.forEach { g ->
+                                androidx.compose.material3.DropdownMenuItem(
+                                    text = { Text(g, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                                    trailingIcon = {
+                                        if (selectedGroup == g) {
+                                            Icon(Icons.Default.Check, contentDescription = null, modifier = Modifier.size(18.dp))
+                                        }
+                                    },
+                                    onClick = {
+                                        selectedGroup = g
+                                        groupMenuOpen = false
+                                    }
+                                )
+                            }
+                            // 分组管理：新建 / 删除分组
+                            androidx.compose.material3.HorizontalDivider()
+                            androidx.compose.material3.DropdownMenuItem(
+                                text = { Text(stringResource(R.string.manage_groups)) },
+                                onClick = {
+                                    groupMenuOpen = false
+                                    showGroupManageDialog = true
+                                }
+                            )
+                        }
+                    }
                     IconButton(onClick = onOpenSettings) {
                         Icon(
                             Icons.Default.Settings,
@@ -251,6 +448,40 @@ fun ScriptListScreen(
                     containerColor = MaterialTheme.colorScheme.background
                 )
             )
+                // 搜索框：展开时显示在页签上方，按标题/正文模糊过滤两个页签的稿件
+                if (searchOpen) {
+                    OutlinedTextField(
+                        value = query,
+                        onValueChange = { query = it },
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 16.dp, vertical = 6.dp),
+                        placeholder = {
+                            Text(
+                                stringResource(R.string.search_hint),
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        },
+                        leadingIcon = {
+                            Icon(
+                                Icons.Default.Search,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        },
+                        trailingIcon = {
+                            IconButton(onClick = { searchOpen = false; query = "" }) {
+                                Icon(
+                                    Icons.Default.Close,
+                                    contentDescription = stringResource(R.string.close_search),
+                                    tint = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                        },
+                        singleLine = true,
+                        shape = MaterialTheme.shapes.extraLarge
+                    )
+                }
                 // 主页两个页签：默认页 / 完成页，支持点击切换和左右滑动
                 // 文字用中性色（选中=正文色，未选中=次要灰色），品牌黄只留在指示条上
                 TabRow(
@@ -336,18 +567,52 @@ fun ScriptListScreen(
                     horizontalAlignment = Alignment.CenterHorizontally
                 ) {
                     Spacer(Modifier.height(16.dp))
-                    Text(
-                        // 两页空状态文案不同：默认页提示新建，完成页提示滚动完成才会出现在这里
-                        stringResource(if (page == 0) R.string.empty_title else R.string.empty_completed_title),
-                        style = MaterialTheme.typography.titleMedium,
-                        color = MaterialTheme.colorScheme.onBackground
-                    )
-                    Spacer(Modifier.height(6.dp))
-                    Text(
-                        stringResource(if (page == 0) R.string.empty_hint else R.string.empty_completed_hint),
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
+                    when {
+                        selectedGroup == GROUP_FILTER_NONE -> {
+                            // 未分组筛选
+                            Text(
+                                stringResource(R.string.group_none),
+                                style = MaterialTheme.typography.titleMedium,
+                                color = MaterialTheme.colorScheme.onBackground
+                            )
+                            Spacer(Modifier.height(6.dp))
+                            Text(
+                                stringResource(R.string.group_empty),
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                        selectedGroup.isNotEmpty() -> {
+                            // 分组筛选无稿件
+                            Text(
+                                stringResource(R.string.group_empty),
+                                style = MaterialTheme.typography.titleMedium,
+                                color = MaterialTheme.colorScheme.onBackground
+                            )
+                        }
+                        q.isNotEmpty() -> {
+                            // 搜索无结果
+                            Text(
+                                stringResource(R.string.search_no_result),
+                                style = MaterialTheme.typography.titleMedium,
+                                color = MaterialTheme.colorScheme.onBackground
+                            )
+                        }
+                        else -> {
+                            // 两页空状态文案不同：默认页提示新建，完成页提示滚动完成才会出现在这里
+                            Text(
+                                stringResource(if (page == 0) R.string.empty_title else R.string.empty_completed_title),
+                                style = MaterialTheme.typography.titleMedium,
+                                color = MaterialTheme.colorScheme.onBackground
+                            )
+                            Spacer(Modifier.height(6.dp))
+                            Text(
+                                stringResource(if (page == 0) R.string.empty_hint else R.string.empty_completed_hint),
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                    }
                 }
             } else {
                 LazyColumn(
@@ -368,6 +633,7 @@ fun ScriptListScreen(
                             dateText = cardDate,
                             showCompletionDate = page == 1,
                             speechRate = speechRate,
+                            groups = groups,
                             onClick = { onOpenScript(script.id) },
                             onDelete = {
                                 scope.launch {
@@ -384,7 +650,9 @@ fun ScriptListScreen(
                             },
                             onTeleprompt = { onTeleprompt(script) },
                             onMarkCompleted = { viewModel.markCompleted(script.id) },
-                            onClearCompleted = { viewModel.clearCompleted(script.id) }
+                            onClearCompleted = { viewModel.clearCompleted(script.id) },
+                            onTogglePin = { viewModel.setPinned(script.id, !script.pinned) },
+                            onSetGroup = { viewModel.setGroup(script.id, it) }
                         )
                     }
                 }
@@ -404,67 +672,189 @@ private fun ScriptCard(
     dateText: String,
     showCompletionDate: Boolean,
     speechRate: Int,
+    groups: List<String>,
     onClick: () -> Unit,
     onDelete: () -> Unit,
     onTeleprompt: () -> Unit,
     onMarkCompleted: () -> Unit,
-    onClearCompleted: () -> Unit
+    onClearCompleted: () -> Unit,
+    onTogglePin: () -> Unit,
+    onSetGroup: (String) -> Unit
 ) {
-    var showClearDialog by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
-    // 长按未完成稿件：弹窗确认手动标记已完成
-    var showMarkDialog by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
-    if (showMarkDialog) {
+    // 长按条目：弹出操作菜单（置顶/取消置顶 + 标记完成/取消标记 + 移动到分组）
+    var showActionsDialog by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
+    // 移动到分组弹窗：输入新分组名或点击已有分组归入
+    var showGroupDialog by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
+    if (showActionsDialog) {
         AlertDialog(
-            onDismissRequest = { showMarkDialog = false },
-            title = { Text(stringResource(R.string.dialog_mark_completed_title)) },
-            text = { Text(stringResource(R.string.dialog_mark_completed_message)) },
-            dismissButton = {
-                TextButton(onClick = { showMarkDialog = false }) {
-                    Text(stringResource(R.string.dialog_keep_action))
+            onDismissRequest = { showActionsDialog = false },
+            title = {
+                Text(
+                    script.title,
+                    style = MaterialTheme.typography.titleMedium,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            },
+            text = {
+                Column {
+                    TextButton(
+                        onClick = {
+                            showActionsDialog = false
+                            onTogglePin()
+                        },
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Text(
+                            stringResource(if (script.pinned) R.string.unpin else R.string.pin),
+                            modifier = Modifier.fillMaxWidth(),
+                            textAlign = androidx.compose.ui.text.style.TextAlign.Start
+                        )
+                    }
+                    TextButton(
+                        onClick = {
+                            showActionsDialog = false
+                            if (script.completedAt > 0) onClearCompleted() else onMarkCompleted()
+                        },
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Text(
+                            // 未完成 → 标记已完成；已完成 → 取消完成标记
+                            stringResource(
+                                if (script.completedAt > 0) R.string.dialog_clear_mark
+                                else R.string.dialog_mark_completed_confirm
+                            ),
+                            modifier = Modifier.fillMaxWidth(),
+                            textAlign = androidx.compose.ui.text.style.TextAlign.Start
+                        )
+                    }
+                    TextButton(
+                        onClick = {
+                            showActionsDialog = false
+                            showGroupDialog = true
+                        },
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Text(
+                            stringResource(R.string.move_to_group),
+                            modifier = Modifier.fillMaxWidth(),
+                            textAlign = androidx.compose.ui.text.style.TextAlign.Start
+                        )
+                    }
                 }
             },
             confirmButton = {
-                TextButton(onClick = {
-                    showMarkDialog = false
-                    onMarkCompleted()
-                }) {
-                    Text(stringResource(R.string.dialog_mark_completed_confirm))
+                TextButton(onClick = { showActionsDialog = false }) {
+                    Text(stringResource(R.string.dialog_keep_action))
                 }
             }
         )
     }
-    if (showClearDialog) {
+    if (showGroupDialog) {
+        var newGroupInput by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf("") }
         AlertDialog(
-            onDismissRequest = { showClearDialog = false },
-            title = { Text(stringResource(R.string.dialog_completed_title)) },
-            text = { Text(stringResource(R.string.dialog_completed_message)) },
-            dismissButton = {
-                TextButton(onClick = { showClearDialog = false }) {
-                    Text(stringResource(R.string.dialog_keep_action))
-                }
+            onDismissRequest = { showGroupDialog = false },
+            title = {
+                Text(
+                    stringResource(R.string.move_to_group),
+                    style = MaterialTheme.typography.titleMedium
+                )
             },
-            confirmButton = {
-                TextButton(onClick = {
-                    showClearDialog = false
-                    onClearCompleted()
-                }) {
-                    Text(
-                        stringResource(R.string.dialog_clear_mark),
-                        color = MaterialTheme.colorScheme.error
+            text = {
+                Column(
+                    modifier = Modifier.heightIn(max = 360.dp)
+                ) {
+                    OutlinedTextField(
+                        value = newGroupInput,
+                        onValueChange = { newGroupInput = it },
+                        placeholder = {
+                            Text(
+                                stringResource(R.string.new_group_hint),
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                style = MaterialTheme.typography.bodySmall
+                            )
+                        },
+                        singleLine = true,
+                        shape = MaterialTheme.shapes.extraLarge,
+                        modifier = Modifier.fillMaxWidth()
                     )
+                    if (groups.isNotEmpty()) {
+                        Spacer(Modifier.height(8.dp))
+                        Text(
+                            stringResource(R.string.existing_groups),
+                            style = MaterialTheme.typography.labelMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        Column(
+                            modifier = Modifier
+                                .weight(1f, fill = false)
+                                .verticalScroll(rememberScrollState())
+                        ) {
+                            groups.forEach { g ->
+                                TextButton(
+                                    onClick = {
+                                        showGroupDialog = false
+                                        onSetGroup(g)
+                                    },
+                                    modifier = Modifier.fillMaxWidth()
+                                ) {
+                                    Text(
+                                        text = (if (g == script.groupName) "✓ " else "") + g,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                        modifier = Modifier.fillMaxWidth(),
+                                        textAlign = androidx.compose.ui.text.style.TextAlign.Start,
+                                        color = if (g == script.groupName) MaterialTheme.colorScheme.primary
+                                        else MaterialTheme.colorScheme.onSurface
+                                    )
+                                }
+                            }
+                        }
+                    }
+                    if (script.groupName.isNotBlank()) {
+                        Spacer(Modifier.height(4.dp))
+                        TextButton(
+                            onClick = {
+                                showGroupDialog = false
+                                onSetGroup("")
+                            },
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Text(
+                                stringResource(R.string.group_none),
+                                modifier = Modifier.fillMaxWidth(),
+                                textAlign = androidx.compose.ui.text.style.TextAlign.Start,
+                                color = MaterialTheme.colorScheme.error
+                            )
+                        }
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    showGroupDialog = false
+                    onSetGroup(newGroupInput.trim())
+                }) {
+                    Text(stringResource(R.string.save))
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showGroupDialog = false }) {
+                    Text(stringResource(R.string.import_cancel))
                 }
             }
         )
     }
+    // 品牌黄在浅色背景上不可读，亮色主题换深琥珀（黄系），暗色主题保持品牌黄
+    val lightTheme = MaterialTheme.colorScheme.background.luminance() > 0.5f
+    val accent = if (lightTheme) BrandYellowDark else BrandYellow
     Card(
         modifier = Modifier
             .fillMaxWidth()
             .combinedClickable(
                 onClick = onClick,
-                // 长按条目：未完成 → 弹窗确认标记已完成；已完成 → 弹窗确认取消标记
-                onLongClick = {
-                    if (script.completedAt > 0) showClearDialog = true else showMarkDialog = true
-                }
+                // 长按条目：弹出操作菜单（置顶 / 标记完成）
+                onLongClick = { showActionsDialog = true }
             ),
         shape = MaterialTheme.shapes.large,
         colors = CardDefaults.cardColors(
@@ -478,7 +868,7 @@ private fun ScriptCard(
         ) {
             Column(modifier = Modifier.weight(1f)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    // 完整滚动过一遍的稿件：标题前显示绿色完成标记（点击可取消标记）
+                    // 完整滚动过一遍的稿件：标题前显示绿色完成标记（点击弹出操作菜单可取消标记）
                     if (script.completedAt > 0) {
                         Icon(
                             Icons.Default.CheckCircle,
@@ -486,7 +876,7 @@ private fun ScriptCard(
                             tint = Color(0xFF4ADE80),
                             modifier = Modifier
                                 .size(16.dp)
-                                .clickable { showClearDialog = true }
+                                .clickable { showActionsDialog = true }
                         )
                         Spacer(Modifier.width(6.dp))
                     }
@@ -497,6 +887,20 @@ private fun ScriptCard(
                         overflow = TextOverflow.Ellipsis,
                         modifier = Modifier.weight(1f)
                     )
+                    // 置顶图标：仅置顶稿件显示（高亮黄色，单击取消置顶；置顶操作也可在长按菜单）
+                    if (script.pinned) {
+                        IconButton(
+                            onClick = onTogglePin,
+                            modifier = Modifier.size(36.dp)
+                        ) {
+                            Icon(
+                                painterResource(R.drawable.ic_pin),
+                                contentDescription = stringResource(R.string.unpin),
+                                tint = accent,
+                                modifier = Modifier.size(20.dp)
+                            )
+                        }
+                    }
                     IconButton(
                         onClick = onDelete,
                         modifier = Modifier.size(36.dp)
@@ -523,20 +927,19 @@ private fun ScriptCard(
                 Spacer(Modifier.height(12.dp))
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(
-                        text = stringResource(
-                            R.string.card_meta,
-                            // 完成页显示完成时间（前缀「完成于」），默认页显示编辑时间
-                            if (showCompletionDate) stringResource(R.string.completed_date_prefix, dateText) else dateText,
-                            script.content.count { !it.isWhitespace() },
-                            estimateSpeechDuration(script.content, speechRate, LocalContext.current)
-                        ),
+                        // 分组稿件：元信息前显示「分组名」
+                        text = (if (script.groupName.isNotBlank()) "「${script.groupName}」· " else "") +
+                            stringResource(
+                                R.string.card_meta,
+                                // 完成页显示完成时间（前缀「完成于」），默认页显示编辑时间
+                                if (showCompletionDate) stringResource(R.string.completed_date_prefix, dateText) else dateText,
+                                script.content.count { !it.isWhitespace() },
+                                estimateSpeechDuration(script.content, speechRate, LocalContext.current)
+                            ),
                         style = MaterialTheme.typography.labelMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.weight(1f)
                     )
-                    // 品牌黄在浅色背景上不可读，亮色主题换深琥珀（黄系），暗色主题保持品牌黄
-                    val lightTheme = MaterialTheme.colorScheme.background.luminance() > 0.5f
-                    val accent = if (lightTheme) BrandYellowDark else BrandYellow
                     Button(
                         onClick = onTeleprompt,
                         modifier = Modifier.height(30.dp),

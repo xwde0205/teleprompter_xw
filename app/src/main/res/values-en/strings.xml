@@ -39,6 +39,7 @@
     <string name="label_speed">Speed</string>
     <string name="label_start_countdown">Start countdown</string>
     <string name="label_speech_rate">Speech rate</string>
+    <string name="unit_cpm">chars/min</string>
     <string name="dialog_completed_title">Completion mark</string>
     <string name="dialog_completed_message">This script has been scrolled through completely. Remove the mark?</string>
     <string name="dialog_keep_action">Dismiss</string>
@@ -59,6 +60,44 @@
     <string name="sort_current_completion">By completion</string>
     <string name="sort_current_created">By created</string>
     <string name="sort_current_updated">By edited</string>
+
+    <!-- Search & Pin -->
+    <string name="search_desc">Search scripts</string>
+    <string name="close_search">Close search</string>
+    <string name="search_hint">Search title or content</string>
+    <string name="search_no_result">No matching scripts</string>
+    <string name="pin">Pin to top</string>
+    <string name="unpin">Unpin</string>
+
+    <!-- Groups -->
+    <string name="group_all">All</string>
+    <string name="group_menu_desc">Filter groups</string>
+    <string name="group_none">Ungrouped</string>
+    <string name="group_empty">No scripts in this group</string>
+    <string name="move_to_group">Move to Group</string>
+    <string name="new_group_hint">New group name (blank = remove)</string>
+    <string name="existing_groups">Existing groups (tap to assign)</string>
+    <string name="manage_groups">Manage groups…</string>
+    <string name="manage_groups_title">Manage Groups</string>
+    <string name="new_group_name">New group name</string>
+    <string name="create_group">Create</string>
+    <string name="delete_group_desc">Delete group</string>
+    <string name="group_deleted">Deleted group “%1$s”, its scripts moved to Ungrouped</string>
+
+    <!-- Settings: import/export -->
+    <string name="import_export_section_title">Import / Export backup (.md)</string>
+
+    <!-- File import/export -->
+    <string name="more_menu_desc">More actions</string>
+    <string name="menu_import_md">Import from file (.md)</string>
+    <string name="menu_export_md">Export all scripts (.md)</string>
+    <string name="import_file_invalid">Only .md script files are supported</string>
+    <string name="import_file_empty">The file is empty</string>
+    <string name="import_file_failed">Failed to read the file, please retry</string>
+    <string name="import_md_result">Imported %1$d/%2$d scripts (duplicates skipped)</string>
+    <string name="export_md_done">Exported %1$d scripts</string>
+    <string name="export_md_empty">No scripts to export yet</string>
+    <string name="export_md_failed">Failed to write the file, please retry</string>
     <string name="label_text_color">Text color</string>
     <string name="label_text_bold">Bold text</string>
     <string name="speed_preview_sample">Hi everyone, welcome back. Today I want to talk about why we still feel anxious even when we are working hard. The answer may be simple: we keep chasing outward while forgetting to look inward. Follow this line of text for the next few seconds and find the pace that feels most comfortable to read along with.</string>
@@ -103,4 +142,16 @@
     <string name="bubble_badge">T</string>
     <string name="settings_tab_display">Display</string>
     <string name="settings_tab_control">Controls</string>
+
+    <!-- Resume & scroll status -->
+    <string name="resume_last_position">Resume last position (%1$d%%)</string>
+    <string name="title_bar_progress">Rolled %1$s · Left %2$s</string>
+
+    <!-- Speed fine-tune buttons -->
+    <string name="speed_step_desc_minus">Decrease speed by 1</string>
+    <string name="speed_step_desc_plus">Increase speed by 1</string>
+
+    <!-- Settings: backup format note -->
+    <string name="md_format_section_title">Backup file format (.md)</string>
+    <string name="md_format_section_desc">Exports use readable Markdown structure: the file starts with a YAML block (export time and script count), groups are “## Group” sections (ungrouped scripts go under “## Ungrouped”), each script is a “### Title” heading followed by its content; an HTML comment on the next line records created/updated/completed times (invisible when rendered). Importing restores the same structure including groups; a plain .md script without “### Title” headings is imported as one script titled by its filename. Scripts are deduplicated by content and duplicates are skipped.</string>
 </resources>

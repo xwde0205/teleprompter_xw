@@ -6,49 +6,32 @@ import android.app.NotificationManager
 import android.app.PendingIntent
 import android.app.Service
 import android.content.Intent
-import android.content.Context
 import android.content.pm.ServiceInfo
-import android.graphics.Canvas
 import android.graphics.Color
-import android.graphics.Paint
-import android.graphics.Path
 import android.graphics.PixelFormat
-import android.text.StaticLayout
-import android.text.TextPaint
 import android.util.Log
-import android.util.TypedValue
-import android.view.Choreographer
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
 import android.graphics.drawable.StateListDrawable
 import android.hardware.display.DisplayManager
-import android.media.VolumeProvider
-import android.media.session.MediaSession
-import android.media.session.PlaybackState
 import android.os.Build
 import android.os.Handler
 import android.os.IBinder
 import android.os.Looper
 import android.view.Display
 import android.view.Gravity
-import android.view.KeyEvent
 import android.view.MotionEvent
 import android.view.Surface
 import android.view.View
-import android.view.ViewConfiguration
 import android.view.ViewGroup
 import android.view.WindowManager
 import android.widget.FrameLayout
 import android.widget.ImageView
 import android.widget.LinearLayout
-import android.widget.SeekBar
 import android.widget.ScrollView
 import android.widget.TextView
 import android.widget.Toast
 import androidx.core.app.NotificationCompat
-import androidx.core.content.ContextCompat
-import androidx.core.content.IntentCompat
-import android.content.res.ColorStateList
 import android.content.res.Configuration
 import android.graphics.PorterDuff
 import com.example.teleprompter_xw.data.AppDatabase
@@ -56,8 +39,8 @@ import com.example.teleprompter_xw.data.OverlayConfig
 import com.example.teleprompter_xw.data.OverlayConfigRepository
 import com.example.teleprompter_xw.data.ScriptEntity
 import com.example.teleprompter_xw.R
+import com.example.teleprompter_xw.ui.OverlayPalette
 import com.example.teleprompter_xw.ui.OverlaySettingsContentView
-import kotlin.math.abs
 import kotlin.math.roundToInt
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -67,6 +50,7 @@ import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 /**
  * 悬浮提词窗服务。
@@ -96,10 +80,6 @@ class TeleprompterOverlayService : Service() {
         private const val NOTIFICATION_ID = 1001
         // 14dp：给点按容错空间，避免手指轻微漂移被误判为拖窗而吞掉按钮点击
         private const val TOUCH_SLOP_DP = 14f
-        /** 速度预览区：数值停止变化后延时收起 */
-        private const val SPEED_PREVIEW_HIDE_DELAY_MS = 3000L
-        /** 速度预览区高度（dp） */
-        private const val SPEED_PREVIEW_HEIGHT_DP = 96
     }
 
     private lateinit var windowManager: WindowManager
@@ -131,6 +111,19 @@ class TeleprompterOverlayService : Service() {
     private var currentScriptId = -1L
     private var countdownJob: Job? = null
 
+    /** 断点续播：本次会话记住的进度（0–1），「继续上次位置」胶囊点击时跳转 */
+    private var savedProgress = 0f
+    /** 上次已写库的进度（避免定时器重复写相同值） */
+    private var lastSavedProgress = -1f
+    /** 进度写库定时器（滚动中每 2 秒存一次，断点续播用） */
+    private var progressTickerJob: Job? = null
+    /** 顶栏时长显示定时器（每秒刷新已滚/剩余估算） */
+    private var statusTickerJob: Job? = null
+    /** 顶栏滚动状态文字（已滚 x:xx · 剩 x:xx） */
+    private var statusText: TextView? = null
+    /** 「继续上次位置」胶囊按钮（有历史进度时显示在大开始按钮上方） */
+    private var resumeChip: TextView? = null
+
     /** 整窗旋转角度 0/90/180/270（含工具栏一起旋转） */
     private var overlayRotation = 0f
     /** 竖向窗口尺寸（0°/180° 用）：null = 未拖拽过，用默认比例 */
@@ -147,15 +140,15 @@ class TeleprompterOverlayService : Service() {
     /** 最近一次屏幕方向（用于跟随系统相机/桌面横竖屏） */
     private var lastDisplayRotation = 0f
 
-    /** 最小化贴边悬浮球 */
-    private var floatingBubbleView: View? = null
-    private var floatingBubbleParams: WindowManager.LayoutParams? = null
-    /** 蓝牙遥控 / 音量键 / 媒体键会话 */
-    private var mediaSession: MediaSession? = null
+    /** 最小化贴边悬浮球控制器 */
+    private lateinit var bubbleController: FloatingBubbleController
+    /** 蓝牙遥控 / 音量键 / 媒体键控制器 */
+    private lateinit var remoteController: OverlayRemoteController
     private var configLoaded = false
 
     private val serviceScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private val configRepo by lazy { OverlayConfigRepository(this) }
+    private val scriptDao by lazy { AppDatabase.get(this).scriptDao() }
     private var latestConfig: OverlayConfig = OverlayConfig()
     /** 配置防抖保存：拖动过程只累计内存值，停止 300ms 后才写 DataStore，避免每个刻度全量写盘 */
     private var pendingConfig: OverlayConfig? = null
@@ -180,6 +173,22 @@ class TeleprompterOverlayService : Service() {
     override fun onCreate() {
         super.onCreate()
         windowManager = getSystemService(WINDOW_SERVICE) as WindowManager
+        bubbleController = FloatingBubbleController(this, windowManager) { restoreFromBubble() }
+        remoteController = OverlayRemoteController(
+            context = this,
+            onTogglePlayback = { toggleOverlayPlayback() },
+            onAdjustSpeed = { delta ->
+                val next = (latestConfig.defaultSpeed + delta).coerceIn(0f, 200f)
+                teleprompterView.setSpeed(next)
+                saveConfigDebounced { it.copy(defaultSpeed = next) }
+            },
+            onResetToStart = {
+                teleprompterView.resetToStart()
+                clearProgress()
+                showControlBar(true)
+                startButton?.visibility = View.VISIBLE
+            }
+        )
         createNotificationChannel()
         startForegroundWithType()
         // 监听配置变化，实时应用到悬浮窗
@@ -203,11 +212,11 @@ class TeleprompterOverlayService : Service() {
                 closeSettingsPanel()
                 closeScriptListPanel()
                 closeRotationMenu()
-                removeBubbleView()
+                bubbleController.remove()
                 overlayView?.visibility = View.GONE
             }
             ACTION_SHOW_OVERLAY -> {
-                removeBubbleView()
+                bubbleController.remove()
                 overlayView?.visibility = View.VISIBLE
             }
             else -> {
@@ -229,12 +238,14 @@ class TeleprompterOverlayService : Service() {
                         }
                     }
                 } else {
-                    removeBubbleView()
+                    bubbleController.remove()
                     teleprompterView.setText(content)
                     teleprompterView.setSpeed(latestConfig.defaultSpeed)
                     // App 在前台时 onResume 会把悬浮窗设为 GONE，重开提词必须恢复显示
                     overlayView?.visibility = View.VISIBLE
                     resetToStartState()
+                    lastSavedProgress = -1f
+                    loadSavedProgress()
                 }
             }
         }
@@ -300,9 +311,9 @@ class TeleprompterOverlayService : Service() {
                 ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f
             )
             onFinished = {
+                clearProgress()
                 showControlBar(true)
                 startButton?.visibility = View.VISIBLE
-                updatePlayLabel()
             }
             // 从头到尾完整滚动一遍：给该稿件打上完成标记（首页标题前显示绿色 ✓）
             onScrollCompleted = {
@@ -359,6 +370,45 @@ class TeleprompterOverlayService : Service() {
         }
         container.addView(startButton)
 
+        // 「继续上次位置」胶囊：有历史进度（1%–99%）时显示在大开始按钮上方，
+        // 单击跳到上次滚动位置再走倒计时；正常滚完或「回到开头」会清掉进度
+        resumeChip = TextView(this).apply {
+            setTextColor(0xFFFFD400.toInt())
+            textSize = 13f
+            typeface = Typeface.DEFAULT_BOLD
+            gravity = Gravity.CENTER
+            background = GradientDrawable().apply {
+                cornerRadius = 20f * density
+                setColor(0xD9141414.toInt())
+                setStroke((1 * density).toInt(), 0xFFFFD400.toInt())
+            }
+            setPadding((18 * density).toInt(), (9 * density).toInt(), (18 * density).toInt(), (9 * density).toInt())
+            visibility = View.GONE
+            translationY = -(112 * density)
+            layoutParams = FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT,
+                Gravity.CENTER
+            )
+            setOnClickListener { resumeFromSaved() }
+        }
+        container.addView(resumeChip)
+
+        // 滚动状态文字（已滚 / 剩余时长估算）：显示在大开始按钮正下方，与开始按钮同显隐
+        statusText = TextView(this).apply {
+            setTextColor(0xFFFFD400.toInt())
+            textSize = 12f
+            typeface = Typeface.DEFAULT_BOLD
+            gravity = Gravity.CENTER
+            setShadowLayer(6f, 0f, 3f, Color.BLACK)
+            visibility = View.GONE
+            translationY = 112 * density
+            layoutParams = FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT,
+                Gravity.CENTER
+            )
+        }
+        container.addView(statusText)
+
         // 工具栏（独立条块，位于内容区下方，不再覆盖文字）
         controlBar = buildControlBar(density).also {
             it.layoutParams = LinearLayout.LayoutParams(
@@ -397,7 +447,7 @@ class TeleprompterOverlayService : Service() {
         /** 本次手势开始时的读行标记位置（拖动过程中本地累计，避免依赖异步回流的配置） */
         var markerFractionOnDown = 0f
         container.setOnTouchListener { _, event ->
-            when (event.action) {
+            when (event.actionMasked) {
                 MotionEvent.ACTION_DOWN -> {
                     downRawX = event.rawX
                     downRawY = event.rawY
@@ -435,6 +485,10 @@ class TeleprompterOverlayService : Service() {
                             moved = true
                         }
                         if (scrubbing) {
+                            // 用户手动拖动即自行选择位置，收起「继续上次位置」提示
+                            if (resumeChip?.visibility == View.VISIBLE) {
+                                resumeChip?.visibility = View.GONE
+                            }
                             val delta = when (overlayRotation) {
                                 90f -> event.rawX - lastRawX
                                 180f -> event.rawY - lastRawY
@@ -451,6 +505,12 @@ class TeleprompterOverlayService : Service() {
                 MotionEvent.ACTION_UP -> {
                     markerDragging = false
                     if (!moved) onContentTap()
+                    true
+                }
+                MotionEvent.ACTION_CANCEL -> {
+                    markerDragging = false
+                    scrubbing = false
+                    moved = false
                     true
                 }
                 else -> false
@@ -502,6 +562,10 @@ class TeleprompterOverlayService : Service() {
         teleprompterView.setSpeed(latestConfig.defaultSpeed)
         applyConfig(container, latestConfig)
         // 初始为待开始状态：文本就位、大按钮 + 工具栏可见，不自动滚动
+        // 启动进度写库与顶栏时长定时器，并读取该稿件的上次滚动位置（断点续播）
+        startTickers()
+        lastSavedProgress = -1f
+        loadSavedProgress()
     }
 
     /** 回到"未开始"状态：文本复位、显示大开始按钮和工具栏 */
@@ -510,17 +574,134 @@ class TeleprompterOverlayService : Service() {
         countdownText?.visibility = View.GONE
         startButton?.visibility = View.VISIBLE
         showControlBar(true)
-        updatePlayLabel()
     }
+
+    // ---------- 断点续播与顶栏滚动状态 ----------
+
+    /** 从数据库读取当前稿件的上次滚动位置，1%–99% 时显示「继续上次位置」胶囊 */
+    private fun loadSavedProgress() {
+        val id = currentScriptId
+        if (id <= 0) {
+            hideResumeChip()
+            return
+        }
+        serviceScope.launch {
+            val saved = withContext(Dispatchers.IO) { scriptDao.getById(id)?.lastProgress ?: 0f }
+            lastSavedProgress = saved
+            showResumeChip(saved)
+            updateStatusBar()
+        }
+    }
+
+    private fun showResumeChip(progress: Float) {
+        if (overlayView == null || progress < 0.01f || progress > 0.99f) {
+            hideResumeChip()
+            return
+        }
+        savedProgress = progress
+        resumeChip?.apply {
+            text = getString(R.string.resume_last_position, (progress * 100).roundToInt())
+            visibility = View.VISIBLE
+        }
+    }
+
+    private fun hideResumeChip() {
+        savedProgress = 0f
+        resumeChip?.visibility = View.GONE
+    }
+
+    /** 点击「继续上次位置」：跳到上次滚动位置，再走倒计时开始滚动 */
+    private fun resumeFromSaved() {
+        val target = savedProgress
+        hideResumeChip()
+        if (target > 0f) teleprompterView.seekToFraction(target)
+        startCountdown()
+    }
+
+    /** 回到开头 / 滚完一遍：清除断点进度（写库归 0 + 收起提示胶囊） */
+    private fun clearProgress() {
+        hideResumeChip()
+        val id = currentScriptId
+        if (id > 0) {
+            lastSavedProgress = 0f
+            serviceScope.launch { withContext(Dispatchers.IO) { scriptDao.updateProgress(id, 0f) } }
+        }
+    }
+
+    /** 立即把当前进度写库（切换稿件 / 最小化前调用，避免丢最近两秒的进度） */
+    private fun saveProgressNow() {
+        val id = currentScriptId
+        if (id <= 0 || teleprompterView.isFinished || resumeChip?.visibility == View.VISIBLE) return
+        val fraction = teleprompterView.progressFraction()
+        if (Math.abs(fraction - lastSavedProgress) < 0.001f) return
+        lastSavedProgress = fraction
+        serviceScope.launch { withContext(Dispatchers.IO) { scriptDao.updateProgress(id, fraction) } }
+    }
+
+    /** 启动两个定时器：每 2 秒写滚动进度（断点续播）；每秒刷新顶栏时长显示 */
+    private fun startTickers() {
+        progressTickerJob?.cancel()
+        statusTickerJob?.cancel()
+        progressTickerJob = serviceScope.launch {
+            while (true) {
+                delay(2000)
+                saveProgressIfNeeded()
+            }
+        }
+        statusTickerJob = serviceScope.launch {
+            while (true) {
+                delay(1000)
+                updateStatusBar()
+            }
+        }
+    }
+
+    private fun saveProgressIfNeeded() {
+        val id = currentScriptId
+        if (id <= 0 || resumeChip?.visibility == View.VISIBLE) return
+        val fraction = if (teleprompterView.isFinished) 0f else teleprompterView.progressFraction()
+        if (Math.abs(fraction - lastSavedProgress) < 0.001f) return
+        lastSavedProgress = fraction
+        serviceScope.launch { withContext(Dispatchers.IO) { scriptDao.updateProgress(id, fraction) } }
+    }
+
+    /** 顶栏滚动状态：按口播语速估算「已滚 / 剩余」时长，显示在开始按钮下方（与开始按钮同显隐） */
+    private fun updateStatusBar() {
+        val st = statusText ?: return
+        val sb = startButton
+        if (overlayView == null || sb == null || sb.visibility != View.VISIBLE) {
+            st.visibility = View.GONE
+            return
+        }
+        val chars = teleprompterView.currentText().count { !it.isWhitespace() }
+        val totalSec = if (chars > 0) {
+            Math.round(chars * 60.0 / latestConfig.speechRate.coerceAtLeast(1f))
+        } else 0L
+        if (totalSec <= 0) {
+            st.visibility = View.GONE
+            return
+        }
+        val fraction = teleprompterView.progressFraction().coerceIn(0f, 1f)
+        val elapsed = (totalSec * fraction).toInt()
+        st.text = getString(
+            R.string.title_bar_progress,
+            formatClock(elapsed),
+            formatClock((totalSec - elapsed).coerceAtLeast(0).toInt())
+        )
+        st.visibility = View.VISIBLE
+    }
+
+    private fun formatClock(sec: Int): String =
+        String.format(java.util.Locale.US, "%d:%02d", sec / 60, sec % 60)
 
     private fun startCountdown() {
         startButton?.visibility = View.GONE
         showControlBar(false)
+        resumeChip?.visibility = View.GONE
         val seconds = latestConfig.startCountdownSec.roundToInt()
         if (seconds <= 0) {
             // 0 秒：不倒计时，直接开始滚动
             teleprompterView.play()
-            updatePlayLabel()
             return
         }
         countdownJob = serviceScope.launch {
@@ -531,7 +712,6 @@ class TeleprompterOverlayService : Service() {
             }
             countdownText?.visibility = View.GONE
             teleprompterView.play()
-            updatePlayLabel()
         }
     }
 
@@ -541,7 +721,6 @@ class TeleprompterOverlayService : Service() {
             teleprompterView.pause()
             showControlBar(true)
             startButton?.visibility = View.VISIBLE
-            updatePlayLabel()
         }
     }
 
@@ -549,6 +728,8 @@ class TeleprompterOverlayService : Service() {
         controlBar?.visibility = if (show) View.VISIBLE else View.GONE
         // 顶栏（标题/回到开头/关闭）与底栏同款显隐：滚动时一起隐藏
         titleBar?.visibility = if (show) View.VISIBLE else View.GONE
+        // 开始按钮下方的滚动状态文字与开始按钮同显隐：呼出工具栏时立即刷新
+        if (show) updateStatusBar() else statusText?.visibility = View.GONE
     }
 
     /** 仅顶栏接拖拽移窗：按住标题栏任意位置（含按钮）拖动改变悬浮窗位置 */
@@ -610,12 +791,6 @@ class TeleprompterOverlayService : Service() {
         oldTitle?.let { column.removeView(it) }
         oldControl?.let { column.removeView(it) }
         wireBarDrag()
-        updatePlayLabel()
-    }
-
-    private fun updatePlayLabel() {
-        controlBar?.findViewWithTag<TextView>("play")?.text =
-            if (teleprompterView.isRunning) "⏸" else "▶"
     }
 
     // ---------- 悬浮窗 UI 调色板（跟随系统亮/暗主题；提词内容区恒为黑底，不算在内） ----------
@@ -631,19 +806,14 @@ class TeleprompterOverlayService : Service() {
                 Configuration.UI_MODE_NIGHT_NO
         }
 
-    /** 品牌强调色：暗色=品牌黄，亮色=深琥珀（黄系，保证浅底可读） */
-    private val uiAccent: Int get() = if (isLightUi) 0xFF7A6000.toInt() else 0xFFFFD400.toInt()
-    private val uiTextPrimary: Int get() = if (isLightUi) 0xFF1C1C1E.toInt() else Color.WHITE
-    private val uiTextSecondary: Int get() = if (isLightUi) 0xFF5F6368.toInt() else 0xFF9E9E9E.toInt()
-    private val uiPanelBg: Int get() = if (isLightUi) 0xF2FFFFFF.toInt() else 0xF2151515.toInt()
-    private val uiToolbarBg: Int get() = if (isLightUi) 0xEEFFFFFF.toInt() else 0xEE121217.toInt()
-    private val uiPanelStroke: Int get() = if (isLightUi) 0x24141414.toInt() else 0x24FFFFFF.toInt()
-    private val uiIconBtnBg: Int get() = if (isLightUi) 0xFFE9E9E4.toInt() else 0xFF32333B.toInt()
-    private val uiIconBtnPressed: Int get() = if (isLightUi) 0xFFD9D6CE.toInt() else 0xFF4A4C55.toInt()
-    private val uiItemPressed: Int get() = if (isLightUi) 0xFFE4E4DF.toInt() else 0xFF3A3A3A.toInt()
-    private val uiCurrentItemBg: Int get() = if (isLightUi) 0xFFFFF3C2.toInt() else 0xFF2E2A10.toInt()
-    private val uiSwitchTrackOff: Int get() = if (isLightUi) 0xFFE4E4DF.toInt() else 0xFF3A3B42.toInt()
-    private val uiSwitchThumbOff: Int get() = if (isLightUi) 0xFF9E9E9E.toInt() else 0xFF8E8E93.toInt()
+    private val palette: OverlayPalette get() = OverlayPalette(isLightUi)
+    private val uiAccent: Int get() = palette.accent
+    private val uiTextPrimary: Int get() = palette.textPrimary
+    private val uiTextSecondary: Int get() = palette.textSecondary
+    private val uiToolbarBg: Int get() = palette.toolbarBg
+    private val uiPanelStroke: Int get() = palette.panelStroke
+    private val uiIconBtnBg: Int get() = palette.iconBtnBg
+    private val uiIconBtnPressed: Int get() = palette.iconBtnPressed
 
     /** 图标按钮背景：圆角胶囊质感，带按下态变色和细描边，点按有可见反馈 */
     private fun iconButtonBackground(density: Float, baseColor: Int = uiIconBtnBg): StateListDrawable {
@@ -746,11 +916,11 @@ class TeleprompterOverlayService : Service() {
             addView(button(R.drawable.ic_ov_minimize, getString(R.string.minimize_overlay)) {
                 minimizeToBubble()
             })
-            // 回到开头（进度归零回到起点）
+            // 回到开头（进度归零回到起点，同时清除断点续播进度）
             addView(button(R.drawable.ic_ov_restart, getString(R.string.back_to_start)) {
                 teleprompterView.resetToStart()
+                clearProgress()
                 startButton?.visibility = View.VISIBLE
-                updatePlayLabel()
             })
             // 最右：关闭悬浮窗
             addView(button(R.drawable.ic_ov_close, getString(R.string.close)) { stopSelf() })
@@ -940,44 +1110,23 @@ class TeleprompterOverlayService : Service() {
 
     /** 旋转方向菜单面板：0°/90°/180°/270°/跟随系统，当前项高亮 */
     private fun buildRotationMenuPanel(density: Float): View {
-        val header = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER_VERTICAL
-            addView(TextView(this@TeleprompterOverlayService).apply {
-                text = getString(R.string.rotation_menu_title)
-                setTextColor(uiTextPrimary)
-                textSize = 15f
-                typeface = Typeface.DEFAULT_BOLD
-            }, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
-            addView(TextView(this@TeleprompterOverlayService).apply {
-                text = "✕"
-                setTextColor(uiTextPrimary)
-                textSize = 16f
-                typeface = Typeface.DEFAULT_BOLD
-                gravity = Gravity.CENTER
-                setPadding((10 * density).toInt(), (4 * density).toInt(),
-                    (10 * density).toInt(), (4 * density).toInt())
-                setOnClickListener { closeRotationMenu() }
-            })
-        }
+        val p = palette
+        val header = buildOverlayPanelHeader(
+            this, getString(R.string.rotation_menu_title), p, density
+        ) { closeRotationMenu() }
 
         fun item(label: String, isCurrent: Boolean, onClick: () -> Unit): View {
             return LinearLayout(this).apply {
                 orientation = LinearLayout.HORIZONTAL
                 gravity = Gravity.CENTER_VERTICAL
-                setPadding((10 * density).toInt(), (12 * density).toInt(),
-                    (10 * density).toInt(), (12 * density).toInt())
-                background = StateListDrawable().apply {
-                    fun shape(color: Int) = GradientDrawable().apply {
-                        cornerRadius = 10f * density
-                        setColor(color)
-                    }
-                    addState(intArrayOf(android.R.attr.state_pressed), shape(uiItemPressed))
-                    addState(intArrayOf(), shape(if (isCurrent) uiCurrentItemBg else 0x00000000))
-                }
+                setPadding(
+                    (10 * density).toInt(), (12 * density).toInt(),
+                    (10 * density).toInt(), (12 * density).toInt()
+                )
+                background = overlayListItemBackground(p, density, isCurrent)
                 addView(TextView(this@TeleprompterOverlayService).apply {
                     text = (if (isCurrent) "▶ " else "") + label
-                    setTextColor(if (isCurrent) uiAccent else uiTextPrimary)
+                    setTextColor(if (isCurrent) p.accent else p.textPrimary)
                     textSize = 14f
                     typeface = if (isCurrent) Typeface.DEFAULT_BOLD else Typeface.DEFAULT
                     maxLines = 1
@@ -1010,65 +1159,42 @@ class TeleprompterOverlayService : Service() {
             addView(list, ViewGroup.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
             ))
-            background = GradientDrawable().apply {
-                cornerRadius = 20f * density
-                setColor(uiPanelBg)
-                setStroke((1 * density).toInt().coerceAtLeast(1), uiPanelStroke)
-            }
-            setPadding((14 * density).toInt(), (12 * density).toInt(),
-                (14 * density).toInt(), (12 * density).toInt())
+            background = overlayPanelBackground(p, density)
+            setPadding(
+                (14 * density).toInt(), (12 * density).toInt(),
+                (14 * density).toInt(), (12 * density).toInt()
+            )
             setOnTouchListener { _, _ -> true }
         }
     }
 
     /** 条目列表面板：标题栏 + 稿件列表，当前稿件高亮，单击切换 */
     private fun buildScriptListPanel(density: Float, scripts: List<ScriptEntity>): View {
-        val header = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER_VERTICAL
-            addView(TextView(this@TeleprompterOverlayService).apply {
-                text = getString(R.string.switch_script)
-                setTextColor(uiTextPrimary)
-                textSize = 15f
-                typeface = Typeface.DEFAULT_BOLD
-            }, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
-            addView(TextView(this@TeleprompterOverlayService).apply {
-                text = "✕"
-                setTextColor(uiTextPrimary)
-                textSize = 16f
-                typeface = Typeface.DEFAULT_BOLD
-                gravity = Gravity.CENTER
-                setPadding((10 * density).toInt(), (4 * density).toInt(),
-                    (10 * density).toInt(), (4 * density).toInt())
-                setOnClickListener { closeScriptListPanel() }
-            })
-        }
+        val p = palette
+        val header = buildOverlayPanelHeader(
+            this, getString(R.string.switch_script), p, density
+        ) { closeScriptListPanel() }
 
         fun item(script: ScriptEntity): View {
             val isCurrent = script.id == currentScriptId
             return LinearLayout(this).apply {
                 orientation = LinearLayout.HORIZONTAL
                 gravity = Gravity.CENTER_VERTICAL
-                setPadding((10 * density).toInt(), (12 * density).toInt(),
-                    (10 * density).toInt(), (12 * density).toInt())
-                background = StateListDrawable().apply {
-                    fun shape(color: Int) = GradientDrawable().apply {
-                        cornerRadius = 10f * density
-                        setColor(color)
-                    }
-                    addState(intArrayOf(android.R.attr.state_pressed), shape(uiItemPressed))
-                    addState(intArrayOf(), shape(if (isCurrent) uiCurrentItemBg else 0x00000000))
-                }
+                setPadding(
+                    (10 * density).toInt(), (12 * density).toInt(),
+                    (10 * density).toInt(), (12 * density).toInt()
+                )
+                background = overlayListItemBackground(p, density, isCurrent)
                 addView(TextView(this@TeleprompterOverlayService).apply {
                     text = (if (isCurrent) "▶ " else "") + script.title
-                    setTextColor(if (isCurrent) uiAccent else uiTextPrimary)
+                    setTextColor(if (isCurrent) p.accent else p.textPrimary)
                     textSize = 14f
                     typeface = if (isCurrent) Typeface.DEFAULT_BOLD else Typeface.DEFAULT
                     maxLines = 1
                 }, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
                 addView(TextView(this@TeleprompterOverlayService).apply {
                     text = getString(R.string.chars_suffix, script.content.length)
-                    setTextColor(uiTextSecondary)
+                    setTextColor(p.textSecondary)
                     textSize = 11f
                 })
                 setOnClickListener { switchToScript(script) }
@@ -1080,7 +1206,7 @@ class TeleprompterOverlayService : Service() {
             if (scripts.isEmpty()) {
                 addView(TextView(this@TeleprompterOverlayService).apply {
                     text = getString(R.string.overlay_empty_scripts)
-                    setTextColor(uiTextSecondary)
+                    setTextColor(p.textSecondary)
                     textSize = 13f
                     setPadding(0, (16 * density).toInt(), 0, (16 * density).toInt())
                 })
@@ -1115,27 +1241,29 @@ class TeleprompterOverlayService : Service() {
             addView(scroll, LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
             ))
-            background = GradientDrawable().apply {
-                cornerRadius = 20f * density
-                setColor(uiPanelBg)
-                setStroke((1 * density).toInt().coerceAtLeast(1), uiPanelStroke)
-            }
-            setPadding((14 * density).toInt(), (12 * density).toInt(),
-                (14 * density).toInt(), (12 * density).toInt())
+            background = overlayPanelBackground(p, density)
+            setPadding(
+                (14 * density).toInt(), (12 * density).toInt(),
+                (14 * density).toInt(), (12 * density).toInt()
+            )
             setOnTouchListener { _, _ -> true }
         }
-        attachPanelHeaderDrag(header, root)
+        attachPanelHeaderDrag(this, windowManager, header, root)
         return root
     }
 
-    /** 快速切换文稿：载入新稿复位到待开始状态，并关闭条目面板 */
+    /** 快速切换文稿：先落盘旧稿进度；新稿复位到待开始状态，有历史进度则弹「继续上次位置」 */
     private fun switchToScript(script: ScriptEntity) {
+        saveProgressNow()
         currentScriptId = script.id
         currentTitle = script.title
         titleText?.text = script.title.ifBlank { getString(R.string.untitled) }
         teleprompterView.setText(script.content)
         teleprompterView.setSpeed(latestConfig.defaultSpeed)
         resetToStartState()
+        lastSavedProgress = script.lastProgress
+        showResumeChip(script.lastProgress)
+        updateStatusBar()
         closeScriptListPanel()
         Toast.makeText(this, getString(R.string.switched_toast, script.title), Toast.LENGTH_SHORT).show()
     }
@@ -1148,28 +1276,11 @@ class TeleprompterOverlayService : Service() {
      */
     private fun buildSettingsPanel(density: Float): View {
         var panelRoot: View? = null
+        val p = palette
 
-        // 标题栏：标题 + 关闭按钮（独立悬浮窗自带关闭入口）
-        val header = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER_VERTICAL
-            addView(TextView(this@TeleprompterOverlayService).apply {
-                text = getString(R.string.settings)
-                setTextColor(uiTextPrimary)
-                textSize = 15f
-                typeface = Typeface.DEFAULT_BOLD
-            }, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
-            addView(TextView(this@TeleprompterOverlayService).apply {
-                text = "✕"
-                setTextColor(uiTextPrimary)
-                textSize = 16f
-                typeface = Typeface.DEFAULT_BOLD
-                gravity = Gravity.CENTER
-                setPadding((10 * density).toInt(), (4 * density).toInt(),
-                    (10 * density).toInt(), (4 * density).toInt())
-                setOnClickListener { closeSettingsPanel() }
-            })
-        }
+        val header = buildOverlayPanelHeader(
+            this, getString(R.string.settings), p, density
+        ) { closeSettingsPanel() }
 
         val content = OverlaySettingsContentView(
             context = this,
@@ -1206,57 +1317,17 @@ class TeleprompterOverlayService : Service() {
             addView(grid, ViewGroup.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
             ))
-            // 实色背景（暗=深色/亮=白色）+ 圆角 + 细描边（与工具栏同款描边语言）；吞掉触摸，避免透传到底下应用
-            background = GradientDrawable().apply {
-                cornerRadius = 20f * density
-                setColor(uiPanelBg)
-                setStroke((1 * density).toInt().coerceAtLeast(1), uiPanelStroke)
-            }
-            setPadding((16 * density).toInt(), (14 * density).toInt(),
-                (16 * density).toInt(), (14 * density).toInt())
+            background = overlayPanelBackground(p, density)
+            setPadding(
+                (16 * density).toInt(), (14 * density).toInt(),
+                (16 * density).toInt(), (14 * density).toInt()
+            )
             setOnTouchListener { _, _ -> true }
         }
         panelRoot = root
 
-        // 顶栏拖拽：按住标题栏空白处可整体移动设置悬浮窗（✕ 有自己的点击，不受影响）
-        attachPanelHeaderDrag(header, root) { settingsPanelUserMoved = true }
+        attachPanelHeaderDrag(this, windowManager, header, root) { settingsPanelUserMoved = true }
         return root
-    }
-
-    /** 独立浮窗通用顶栏拖拽：按住标题栏可整体拖动面板，内部按钮（如 ✕）点击不受影响 */
-    private fun attachPanelHeaderDrag(
-        header: View,
-        panel: View,
-        onMoved: () -> Unit = {}
-    ) {
-        var dragDownRawX = 0f
-        var dragDownRawY = 0f
-        var dragStartX = 0
-        var dragStartY = 0
-        header.setOnTouchListener { _, event ->
-            val params = panel.layoutParams as? WindowManager.LayoutParams
-                ?: return@setOnTouchListener false
-            when (event.actionMasked) {
-                MotionEvent.ACTION_DOWN -> {
-                    dragDownRawX = event.rawX
-                    dragDownRawY = event.rawY
-                    dragStartX = params.x
-                    dragStartY = params.y
-                    true
-                }
-                MotionEvent.ACTION_MOVE -> {
-                    val metrics = resources.displayMetrics
-                    params.x = (dragStartX + (event.rawX - dragDownRawX)).roundToInt()
-                        .coerceIn(0, (metrics.widthPixels - panel.width).coerceAtLeast(0))
-                    params.y = (dragStartY + (event.rawY - dragDownRawY)).roundToInt()
-                        .coerceIn(0, (metrics.heightPixels - panel.height).coerceAtLeast(0))
-                    onMoved()
-                    windowManager.updateViewLayout(panel, params)
-                    true
-                }
-                else -> false
-            }
-        }
     }
 
     /** 把配置应用到悬浮窗外观 */
@@ -1268,12 +1339,13 @@ class TeleprompterOverlayService : Service() {
         teleprompterView.setTextCentered(config.textCentered)
         teleprompterView.setEdgeFade(config.edgeFade)
         teleprompterView.setSpeed(config.defaultSpeed)
-        syncRemoteControl(config.remoteControlEnabled)
+        remoteController.sync(config.remoteControlEnabled && overlayView != null)
         val density = resources.displayMetrics.density
-        val alpha = (config.backgroundOpacity.coerceIn(0.1f, 0.95f) * 255).toInt()
+        val alpha = (config.backgroundOpacity.coerceIn(0f, 0.95f) * 255).toInt()
         container.background = GradientDrawable().apply {
-            cornerRadius = 16f * density
+            cornerRadius = 20f * density
             setColor(Color.argb(alpha, 0, 0, 0))
+            setStroke((1 * density).toInt().coerceAtLeast(1), 0x24FFFFFF)
         }
     }
 
@@ -1281,219 +1353,43 @@ class TeleprompterOverlayService : Service() {
 
     private fun minimizeToBubble() {
         val root = overlayView ?: return
-        if (floatingBubbleView != null) return
+        if (bubbleController.isShowing) return
         if (teleprompterView.isRunning) {
             teleprompterView.pause()
-            updatePlayLabel()
         }
+        // 最小化前落盘当前进度，保证断点续播不丢
+        saveProgressNow()
         closeSettingsPanel()
         closeScriptListPanel()
         closeRotationMenu()
         root.visibility = View.GONE
-
-        val metrics = resources.displayMetrics
-        val density = metrics.density
-        val bubbleSize = (48 * density).toInt()
-        val p = overlayParams
-        val centerX = if (p != null) p.x + p.width / 2 else metrics.widthPixels / 2
-        val snapLeft = centerX < metrics.widthPixels / 2
-        val startX = if (snapLeft) (8 * density).toInt() else (metrics.widthPixels - bubbleSize - (8 * density).toInt())
-        val startY = if (p != null) {
-            (p.y + p.height / 2 - bubbleSize / 2).coerceIn(0, (metrics.heightPixels - bubbleSize).coerceAtLeast(0))
-        } else {
-            (metrics.heightPixels * 0.4f).toInt()
-        }
-
-        val bubbleParams = WindowManager.LayoutParams(
-            bubbleSize,
-            bubbleSize,
-            WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
-            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE,
-            PixelFormat.TRANSLUCENT
-        ).apply {
-            gravity = Gravity.TOP or Gravity.START
-            x = startX
-            y = startY
-        }
-
-        val bubble = TextView(this).apply {
-            text = getString(R.string.bubble_badge)
-            setTextColor(uiAccent)
-            textSize = 16f
-            typeface = Typeface.DEFAULT_BOLD
-            gravity = Gravity.CENTER
-            background = GradientDrawable().apply {
-                shape = GradientDrawable.OVAL
-                setColor(uiToolbarBg)
-                setStroke((2 * density).toInt().coerceAtLeast(1), uiAccent)
-            }
-            contentDescription = getString(R.string.restore_overlay)
-        }
-
-        val slop = ViewConfiguration.get(this).scaledTouchSlop
-        var downRawX = 0f
-        var downRawY = 0f
-        var startBX = 0
-        var startBY = 0
-        var dragged = false
-        bubble.setOnTouchListener { _, ev ->
-            when (ev.actionMasked) {
-                MotionEvent.ACTION_DOWN -> {
-                    downRawX = ev.rawX
-                    downRawY = ev.rawY
-                    startBX = bubbleParams.x
-                    startBY = bubbleParams.y
-                    dragged = false
-                }
-                MotionEvent.ACTION_MOVE -> {
-                    val dx = ev.rawX - downRawX
-                    val dy = ev.rawY - downRawY
-                    if (!dragged && (abs(dx) > slop || abs(dy) > slop)) {
-                        dragged = true
-                    }
-                    if (dragged) {
-                        bubbleParams.x = (startBX + dx).roundToInt()
-                            .coerceIn(0, (metrics.widthPixels - bubbleSize).coerceAtLeast(0))
-                        bubbleParams.y = (startBY + dy).roundToInt()
-                            .coerceIn(0, (metrics.heightPixels - bubbleSize).coerceAtLeast(0))
-                        windowManager.updateViewLayout(bubble, bubbleParams)
-                    }
-                }
-                MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
-                    if (dragged) {
-                        // 松手自动吸附到左/右较近一侧屏幕边缘
-                        val margin = (8 * density).toInt()
-                        val toLeft = bubbleParams.x + bubbleSize / 2 < metrics.widthPixels / 2
-                        bubbleParams.x = if (toLeft) margin else (metrics.widthPixels - bubbleSize - margin).coerceAtLeast(0)
-                        windowManager.updateViewLayout(bubble, bubbleParams)
-                    } else {
-                        restoreFromBubble()
-                    }
-                }
-            }
-            true
-        }
-
-        floatingBubbleView = bubble
-        floatingBubbleParams = bubbleParams
-        windowManager.addView(bubble, bubbleParams)
+        bubbleController.show(overlayParams, palette)
     }
 
     private fun restoreFromBubble() {
-        removeBubbleView()
+        bubbleController.remove()
         overlayView?.visibility = View.VISIBLE
         if (!teleprompterView.isRunning) {
             startButton?.visibility = View.VISIBLE
             showControlBar(true)
-            updatePlayLabel()
         }
-    }
-
-    private fun removeBubbleView() {
-        floatingBubbleView?.let { runCatching { windowManager.removeView(it) } }
-        floatingBubbleView = null
-        floatingBubbleParams = null
     }
 
     // ---------- 蓝牙遥控 / 音量键 / 媒体键控制 ----------
 
     private fun toggleOverlayPlayback() {
-        if (overlayView == null || floatingBubbleView != null) return
+        if (overlayView == null || bubbleController.isShowing) return
         if (teleprompterView.isRunning) {
             teleprompterView.pause()
             showControlBar(true)
             startButton?.visibility = View.VISIBLE
-            updatePlayLabel()
         } else {
             countdownJob?.cancel()
             countdownText?.visibility = View.GONE
             startButton?.visibility = View.GONE
             showControlBar(false)
             teleprompterView.play()
-            updatePlayLabel()
         }
-    }
-
-    private fun syncRemoteControl(enabled: Boolean) {
-        if (!enabled || overlayView == null) {
-            mediaSession?.apply {
-                isActive = false
-                release()
-            }
-            mediaSession = null
-            return
-        }
-        if (mediaSession != null) return
-        val session = MediaSession(this, "TeleprompterRemote").apply {
-            setPlaybackState(
-                PlaybackState.Builder()
-                    .setActions(
-                        PlaybackState.ACTION_PLAY_PAUSE or
-                            PlaybackState.ACTION_PLAY or
-                            PlaybackState.ACTION_PAUSE or
-                            PlaybackState.ACTION_SKIP_TO_NEXT or
-                            PlaybackState.ACTION_SKIP_TO_PREVIOUS
-                    )
-                    .setState(PlaybackState.STATE_PAUSED, 0L, 1f)
-                    .build()
-            )
-            setCallback(object : MediaSession.Callback() {
-                override fun onPlay() { toggleOverlayPlayback() }
-                override fun onPause() { toggleOverlayPlayback() }
-                override fun onSkipToNext() {
-                    val next = (latestConfig.defaultSpeed + 15f).coerceIn(0f, 200f)
-                    teleprompterView.setSpeed(next)
-                    saveConfigDebounced { it.copy(defaultSpeed = next) }
-                }
-                override fun onSkipToPrevious() {
-                    val prev = (latestConfig.defaultSpeed - 15f).coerceIn(0f, 200f)
-                    teleprompterView.setSpeed(prev)
-                    saveConfigDebounced { it.copy(defaultSpeed = prev) }
-                }
-                override fun onMediaButtonEvent(mediaButtonIntent: Intent): Boolean {
-                    val ev = IntentCompat.getParcelableExtra(
-                        mediaButtonIntent, Intent.EXTRA_KEY_EVENT, KeyEvent::class.java
-                    )
-                    if (ev != null && ev.action == KeyEvent.ACTION_DOWN) {
-                        when (ev.keyCode) {
-                            KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE,
-                            KeyEvent.KEYCODE_HEADSETHOOK,
-                            KeyEvent.KEYCODE_SPACE,
-                            KeyEvent.KEYCODE_ENTER -> {
-                                toggleOverlayPlayback()
-                                return true
-                            }
-                            KeyEvent.KEYCODE_MEDIA_NEXT -> {
-                                onSkipToNext()
-                                return true
-                            }
-                            KeyEvent.KEYCODE_MEDIA_PREVIOUS -> {
-                                onSkipToPrevious()
-                                return true
-                            }
-                        }
-                    }
-                    return super.onMediaButtonEvent(mediaButtonIntent)
-                }
-            }, Handler(Looper.getMainLooper()))
-            // 蓝牙自拍器通常发送音量+，映射为播放/暂停；音量- 回到开头
-            setPlaybackToRemote(object : VolumeProvider(VOLUME_CONTROL_RELATIVE, 100, 50) {
-                override fun onAdjustVolume(direction: Int) {
-                    Handler(Looper.getMainLooper()).post {
-                        if (direction > 0) {
-                            toggleOverlayPlayback()
-                        } else if (direction < 0) {
-                            teleprompterView.resetToStart()
-                            showControlBar(true)
-                            startButton?.visibility = View.VISIBLE
-                            updatePlayLabel()
-                        }
-                    }
-                }
-            })
-            isActive = true
-        }
-        mediaSession = session
     }
 
     // ---------- 穿透功能已移除 ----------
@@ -1533,14 +1429,25 @@ class TeleprompterOverlayService : Service() {
     }
 
     override fun onDestroy() {
+        val id = currentScriptId
+        if (id > 0 && ::teleprompterView.isInitialized &&
+            resumeChip?.visibility != View.VISIBLE && !teleprompterView.isFinished
+        ) {
+            val fraction = teleprompterView.progressFraction()
+            if (Math.abs(fraction - lastSavedProgress) >= 0.001f) {
+                CoroutineScope(Dispatchers.IO + kotlinx.coroutines.NonCancellable).launch {
+                    scriptDao.updateProgress(id, fraction)
+                }
+            }
+        }
         serviceScope.cancel()
         val dm = getSystemService(DISPLAY_SERVICE) as DisplayManager
         dm.unregisterDisplayListener(displayListener)
         closeSettingsPanel()
         closeScriptListPanel()
         closeRotationMenu()
-        removeBubbleView()
-        syncRemoteControl(false)
+        bubbleController.remove()
+        remoteController.release()
         overlayView?.let { windowManager.removeView(it) }
         overlayView = null
         rotateBox = null
@@ -1579,6 +1486,9 @@ class TeleprompterOverlayService : Service() {
         }
         p.width = nw
         p.height = nh
+        val metrics = resources.displayMetrics
+        p.x = p.x.coerceIn(0, (metrics.widthPixels - p.width).coerceAtLeast(0))
+        p.y = p.y.coerceIn(0, (metrics.heightPixels - p.height).coerceAtLeast(0))
         overlayView?.let { windowManager.updateViewLayout(it, p) }
         // 容器布局尺寸跟随窗口换算：90/270 用交换尺寸，旋转后视觉足迹正好填满窗口
         syncRotateBoxSize()
@@ -1647,95 +1557,5 @@ class TeleprompterOverlayService : Service() {
         override fun onDisplayAdded(displayId: Int) {}
         override fun onDisplayRemoved(displayId: Int) {}
         override fun onDisplayChanged(displayId: Int) { followDisplayRotation() }
-    }
-}
-
-/** 可拖拽的工具栏容器：按住任意位置滑动即拦截为拖动，静止点击仍触发子按钮 */
-private class DragLinearLayout(context: Context) : LinearLayout(context) {
-
-    private val slop = 8f * resources.displayMetrics.density
-    private var downRawX = 0f
-    private var downRawY = 0f
-    private var dragging = false
-    private var startParamX = 0
-    private var startParamY = 0
-
-    /** 提供当前悬浮窗 LayoutParams */
-    var paramsProvider: (() -> WindowManager.LayoutParams?)? = null
-
-    /** 拖动时回调新的窗口位置 */
-    var onMove: ((Int, Int) -> Unit)? = null
-
-    override fun onInterceptTouchEvent(ev: MotionEvent): Boolean {
-        when (ev.actionMasked) {
-            MotionEvent.ACTION_DOWN -> {
-                downRawX = ev.rawX
-                downRawY = ev.rawY
-                val p = paramsProvider?.invoke()
-                startParamX = p?.x ?: 0
-                startParamY = p?.y ?: 0
-                dragging = false
-            }
-            MotionEvent.ACTION_MOVE -> {
-                val dx = ev.rawX - downRawX
-                val dy = ev.rawY - downRawY
-                if (!dragging && dx * dx + dy * dy > slop * slop) {
-                    dragging = true
-                }
-                return dragging
-            }
-        }
-        return dragging
-    }
-
-    override fun onTouchEvent(ev: MotionEvent): Boolean {
-        when (ev.actionMasked) {
-            // 空白区域触摸不经过 onInterceptTouchEvent，DOWN 直接落到这里，需自行记录起点
-            MotionEvent.ACTION_DOWN -> {
-                downRawX = ev.rawX
-                downRawY = ev.rawY
-                val p = paramsProvider?.invoke()
-                startParamX = p?.x ?: 0
-                startParamY = p?.y ?: 0
-                dragging = false
-            }
-            MotionEvent.ACTION_MOVE -> {
-                val dx = ev.rawX - downRawX
-                val dy = ev.rawY - downRawY
-                if (!dragging && dx * dx + dy * dy > slop * slop) {
-                    dragging = true
-                }
-                if (dragging) {
-                    onMove?.invoke(
-                        startParamX + dx.toInt(),
-                        startParamY + dy.toInt()
-                    )
-                }
-            }
-            MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> dragging = false
-        }
-        return true
-    }
-}
-
-/** 黑色播放三角形（配合黄色圆圈背景构成开始按钮） */
-private class TriangleView(context: Context, triangleColor: Int) : View(context) {
-
-    private val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = triangleColor
-    }
-    private val path = Path()
-
-    override fun onDraw(canvas: Canvas) {
-        super.onDraw(canvas)
-        val cx = width / 2f
-        val cy = height / 2f
-        val r = minOf(width, height) / 2f
-        path.reset()
-        path.moveTo(cx - r * 0.55f, cy - r * 0.8f)
-        path.lineTo(cx - r * 0.55f, cy + r * 0.8f)
-        path.lineTo(cx + r * 0.85f, cy)
-        path.close()
-        canvas.drawPath(path, paint)
     }
 }

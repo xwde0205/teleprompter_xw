@@ -77,6 +77,9 @@ class BubbleSliderView @JvmOverloads constructor(
     }
     /** 范围值与轨道边缘的间距 */
     private val rangePadX = 6f * density
+    private val trackRect = RectF()
+    private val activeTrackRect = RectF()
+    private val thumbRect = RectF()
 
     /** 暗色/亮色主题（默认暗色：悬浮窗面板恒为暗色，App 内设置页由调用方按主题传入） */
     fun setDarkTheme(dark: Boolean) {
@@ -172,15 +175,14 @@ class BubbleSliderView @JvmOverloads constructor(
         val halfW = thumbHalfW()
         val thumbH = thumbH
         val thumbTop = trackTop + thumbInset
-        val thumbRect = RectF(
-            thumbX - halfW, thumbTop, thumbX + halfW, thumbTop + thumbH)
+        thumbRect.set(thumbX - halfW, thumbTop, thumbX + halfW, thumbTop + thumbH)
         // 轨道：深灰底 + 按钮左侧的活跃段
-        canvas.drawRoundRect(
-            RectF(paddingLeft.toFloat(), trackTop, (width - paddingRight).toFloat(), trackBottom), r, r, trackPaint)
+        trackRect.set(paddingLeft.toFloat(), trackTop, (width - paddingRight).toFloat(), trackBottom)
+        canvas.drawRoundRect(trackRect, r, r, trackPaint)
         if (thumbX > paddingLeft) {
             // 活跃段右端画到按钮中心位置
-            canvas.drawRoundRect(
-                RectF(paddingLeft.toFloat(), trackTop, thumbX, trackBottom), r, r, activeTrackPaint)
+            activeTrackRect.set(paddingLeft.toFloat(), trackTop, thumbX, trackBottom)
+            canvas.drawRoundRect(activeTrackRect, r, r, activeTrackPaint)
         }
         // 轨道内左右两端的范围值（按钮为实心，直接盖在上层，无需隐藏逻辑）
         val rangeTextY = trackTop + trackH / 2f -

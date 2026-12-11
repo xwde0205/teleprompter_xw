@@ -5,6 +5,8 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -36,6 +38,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -55,14 +58,93 @@ import com.example.teleprompter_xw.R
 import com.example.teleprompter_xw.data.OverlayConfig
 import com.example.teleprompter_xw.data.OverlayConfigRepository
 import com.example.teleprompter_xw.ui.OverlaySettingsContentView
+import com.example.teleprompter_xw.ui.ScriptViewModel
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import android.widget.Toast
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun SettingsScreen(
+    viewModel: ScriptViewModel,
     configRepository: OverlayConfigRepository,
     onBack: () -> Unit
 ) {
+    val context = LocalContext.current
+    val ioScope = rememberCoroutineScope()
+
+    fun toast(resId: Int, vararg args: Any) {
+        Toast.makeText(context, context.getString(resId, *args), Toast.LENGTH_SHORT).show()
+    }
+
+    // 待导出的 .md 备份文本与篇数（点「导出全部稿件」时生成，CreateDocument 回调里写盘）
+    var pendingExportMd by remember { mutableStateOf<String?>(null) }
+    var pendingExportCount by remember { mutableIntStateOf(0) }
+    val exportLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.CreateDocument("text/markdown")
+    ) { uri ->
+        val md = pendingExportMd
+        val count = pendingExportCount
+        pendingExportMd = null
+        pendingExportCount = 0
+        if (uri == null || md == null) return@rememberLauncherForActivityResult
+        ioScope.launch {
+            val ok = withContext(Dispatchers.IO) {
+                runCatching {
+                    context.contentResolver.openOutputStream(uri)?.use { out ->
+                        out.write(md.toByteArray(Charsets.UTF_8))
+                        out.flush()
+                    } ?: error("null stream")
+                }.isSuccess
+            }
+            if (ok) toast(R.string.export_md_done, count) else toast(R.string.export_md_failed)
+        }
+    }
+    val importLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.OpenDocument()
+    ) { uri ->
+        if (uri == null) return@rememberLauncherForActivityResult
+        ioScope.launch {
+            val (fileName, text) = withContext(Dispatchers.IO) {
+                val name = queryFileName(context, uri)
+                if (name != null && !name.endsWith(".md", true) &&
+                    !name.endsWith(".markdown", true)
+                ) {
+                    return@withContext name to null
+                }
+                val content = runCatching {
+                    context.contentResolver.openInputStream(uri)?.use { input ->
+                        input.readBytes().toString(Charsets.UTF_8)
+                    }
+                }.getOrNull()
+                name to content
+            }
+            if (fileName != null && !fileName.endsWith(".md", true) &&
+                !fileName.endsWith(".markdown", true)
+            ) {
+                toast(R.string.import_file_invalid)
+                return@launch
+            }
+            when {
+                text == null -> toast(R.string.import_file_failed)
+                text.isBlank() -> toast(R.string.import_file_empty)
+                else -> {
+                    val fallbackTitle = fileName?.removeSuffix(".md")
+                        ?.removeSuffix(".markdown")?.trim().orEmpty()
+                    viewModel.importFromMd(text, fallbackTitle) { imported, total ->
+                        toast(R.string.import_md_result, imported, total)
+                    }
+                }
+            }
+        }
+    }
     var config by remember { mutableStateOf<OverlayConfig?>(null) }
     // 防抖写盘：拖动过程只做乐观更新+暂存，停止 300ms 后才真正写入 DataStore
     var pendingSave by remember { mutableStateOf<OverlayConfig?>(null) }
@@ -74,6 +156,23 @@ fun SettingsScreen(
         saveTick++
     }
 
+    fun flushPendingSave() {
+        val toSave = pendingSave ?: return
+        pendingSave = null
+        kotlinx.coroutines.CoroutineScope(
+            kotlinx.coroutines.Dispatchers.IO + kotlinx.coroutines.NonCancellable
+        ).launch {
+            configRepository.save(toSave)
+        }
+    }
+
+    fun flushAndBack() {
+        flushPendingSave()
+        onBack()
+    }
+
+    androidx.activity.compose.BackHandler { flushAndBack() }
+
     LaunchedEffect(saveTick) {
         if (saveTick > 0) {
             delay(300)
@@ -83,7 +182,9 @@ fun SettingsScreen(
     }
 
     LaunchedEffect(Unit) {
-        configRepository.configFlow.collect { config = it }
+        configRepository.configFlow.collect {
+            if (pendingSave == null) config = it
+        }
     }
 
     Scaffold(
@@ -92,7 +193,7 @@ fun SettingsScreen(
             TopAppBar(
                 title = { Text(stringResource(R.string.settings_title), style = MaterialTheme.typography.titleLarge) },
                 navigationIcon = {
-                    IconButton(onClick = onBack) {
+                    IconButton(onClick = ::flushAndBack) {
                         Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.back))
                     }
                 },
@@ -109,7 +210,10 @@ fun SettingsScreen(
         var contentViewRef by remember { mutableStateOf<OverlaySettingsContentView?>(null) }
 
         DisposableEffect(Unit) {
-            onDispose { contentViewRef?.release() }
+            onDispose {
+                flushPendingSave()
+                contentViewRef?.release()
+            }
         }
 
         Column(
@@ -149,6 +253,56 @@ fun SettingsScreen(
                 Spacer(Modifier.height(14.dp))
                 Text(
                     text = stringResource(R.string.settings_tip),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(horizontal = 4.dp)
+                )
+                Spacer(Modifier.height(14.dp))
+                // 导入 / 导出备份：只在「显示排版」页签显示（从系统文件选择器导入 .md，全部稿件导出为 .md 备份）
+                Text(
+                    text = stringResource(R.string.import_export_section_title),
+                    style = MaterialTheme.typography.titleSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(horizontal = 4.dp)
+                )
+                Spacer(Modifier.height(8.dp))
+                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    OutlinedButton(
+                        onClick = { importLauncher.launch(arrayOf("*/*")) },
+                        modifier = Modifier.weight(1f)
+                    ) {
+                        Text(stringResource(R.string.menu_import_md))
+                    }
+                    OutlinedButton(
+                        onClick = {
+                            val stamp = SimpleDateFormat("yyyyMMdd_HHmm", Locale.getDefault()).format(Date())
+                            val fileName = "${context.getString(R.string.app_name)}_备份_$stamp.md"
+                            viewModel.exportAll(fileName) { count, md ->
+                                if (count == 0) {
+                                    toast(R.string.export_md_empty)
+                                } else {
+                                    pendingExportMd = md
+                                    pendingExportCount = count
+                                    exportLauncher.launch(fileName)
+                                }
+                            }
+                        },
+                        modifier = Modifier.weight(1f)
+                    ) {
+                        Text(stringResource(R.string.menu_export_md))
+                    }
+                }
+                Spacer(Modifier.height(14.dp))
+                // 备份文件格式说明
+                Text(
+                    text = stringResource(R.string.md_format_section_title),
+                    style = MaterialTheme.typography.titleSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(horizontal = 4.dp)
+                )
+                Spacer(Modifier.height(6.dp))
+                Text(
+                    text = stringResource(R.string.md_format_section_desc),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.padding(horizontal = 4.dp)
@@ -275,4 +429,18 @@ private fun AboutSection() {
             textAlign = TextAlign.Center
         )
     }
+}
+
+/** 查询 SAF 选择的文件显示名（拿不到时返回 null，导入则跳过扩展名校验） */
+private fun queryFileName(context: android.content.Context, uri: android.net.Uri): String? {
+    return runCatching {
+        context.contentResolver.query(
+            uri,
+            arrayOf(android.provider.OpenableColumns.DISPLAY_NAME),
+            null, null, null
+        )?.use { cursor ->
+            val idx = cursor.getColumnIndex(android.provider.OpenableColumns.DISPLAY_NAME)
+            if (idx >= 0 && cursor.moveToFirst()) cursor.getString(idx) else null
+        }
+    }.getOrNull()
 }

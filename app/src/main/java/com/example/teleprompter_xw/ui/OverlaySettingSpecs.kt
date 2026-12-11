@@ -23,12 +23,16 @@ data class OverlaySettingSpec(
     val update: (OverlayConfig, Float) -> OverlayConfig,
     /** 单位（显示在说明文字后的括号里，如 sp / %）；null 表示无单位 */
     val unit: String? = null,
+    /** 本地化单位资源 ID（优先于 unit） */
+    val unitRes: Int? = null,
     /** 拖动时是否触发速度实时预览（悬浮窗面板） */
     val isSpeed: Boolean = false
 ) {
     /** 说明文字：label + 可选单位括号，如 "提词字号 (sp)" */
-    fun label(context: Context): String =
-        context.getString(labelRes) + (unit?.let { " ($it)" } ?: "")
+    fun label(context: Context): String {
+        val resolvedUnit = unitRes?.let { context.getString(it) } ?: unit
+        return context.getString(labelRes) + (resolvedUnit?.let { " ($it)" } ?: "")
+    }
     /** 浮点值 → SeekBar 进度 */
     fun progressOf(value: Float): Int =
         ((value - range.start) / (range.endInclusive - range.start) * steps).roundToInt()
@@ -90,7 +94,7 @@ object OverlaySettingSpecs {
             valueOf = { it.speechRate },
             format = { "${it.roundToInt()}" },
             update = { c, v -> c.copy(speechRate = v) },
-            unit = "字/分"
+            unitRes = R.string.unit_cpm
         ),
         OverlaySettingSpec(
             labelRes = R.string.label_start_countdown,
