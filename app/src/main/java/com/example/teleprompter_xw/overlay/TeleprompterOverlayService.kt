@@ -20,6 +20,7 @@ import android.os.IBinder
 import android.os.Looper
 import android.view.Display
 import android.view.Gravity
+import android.view.KeyEvent
 import android.view.MotionEvent
 import android.view.Surface
 import android.view.View
@@ -182,13 +183,16 @@ class TeleprompterOverlayService : Service() {
                 teleprompterView.setSpeed(next)
                 saveConfigDebounced { it.copy(defaultSpeed = next) }
             },
-            onResetToStart = {
-                teleprompterView.resetToStart()
-                clearProgress()
-                showControlBar(true)
-                startButton?.visibility = View.VISIBLE
-            }
+            onResetToStart = { resetOverlayToStart() }
         )
+        // 无障碍音量键监听：音量+ 开始/暂停，音量− 回到开头（与 MediaSession 音量路径同一映射）
+        RemoteKeyAccessibilityService.onVolumeKey = { keyCode ->
+            if (keyCode == KeyEvent.KEYCODE_VOLUME_UP) {
+                toggleOverlayPlayback()
+            } else {
+                resetOverlayToStart()
+            }
+        }
         createNotificationChannel()
         startForegroundWithType()
         // 监听配置变化，实时应用到悬浮窗
@@ -1344,6 +1348,9 @@ class TeleprompterOverlayService : Service() {
         teleprompterView.setEdgeFade(config.edgeFade)
         teleprompterView.setSpeed(config.defaultSpeed)
         remoteController.sync(config.remoteControlEnabled && overlayView != null)
+        // 无障碍音量键拦截仅在悬浮窗完整可见时生效（最小化成悬浮球后不拦截）
+        RemoteKeyAccessibilityService.captureEnabled =
+            config.remoteControlEnabled && overlayView != null && !bubbleController.isShowing
         val density = resources.displayMetrics.density
         val alpha = (config.backgroundOpacity.coerceIn(0f, 0.95f) * 255).toInt()
         container.background = GradientDrawable().apply {
@@ -1369,11 +1376,13 @@ class TeleprompterOverlayService : Service() {
         closeRotationMenu()
         root.visibility = View.GONE
         bubbleController.show(overlayParams, palette)
+        RemoteKeyAccessibilityService.captureEnabled = false
     }
 
     private fun restoreFromBubble() {
         bubbleController.remove()
         overlayView?.visibility = View.VISIBLE
+        RemoteKeyAccessibilityService.captureEnabled = latestConfig.remoteControlEnabled
         if (!teleprompterView.isRunning) {
             startButton?.visibility = View.VISIBLE
             showControlBar(true)
@@ -1381,6 +1390,14 @@ class TeleprompterOverlayService : Service() {
     }
 
     // ---------- 蓝牙遥控 / 音量键 / 媒体键控制 ----------
+
+    /** 回到开头（遥控音量− / 顶栏按钮共用） */
+    private fun resetOverlayToStart() {
+        teleprompterView.resetToStart()
+        clearProgress()
+        showControlBar(true)
+        startButton?.visibility = View.VISIBLE
+    }
 
     private fun toggleOverlayPlayback() {
         if (overlayView == null || bubbleController.isShowing) return
@@ -1455,6 +1472,8 @@ class TeleprompterOverlayService : Service() {
         closeRotationMenu()
         bubbleController.remove()
         remoteController.release()
+        RemoteKeyAccessibilityService.captureEnabled = false
+        RemoteKeyAccessibilityService.onVolumeKey = null
         overlayView?.let { windowManager.removeView(it) }
         overlayView = null
         rotateBox = null
